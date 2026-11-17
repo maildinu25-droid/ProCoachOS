@@ -780,10 +780,10 @@ const VAPID_PUBLIC_KEY="BHq_pmj2jPQrZ76WOGKR7ppOCRtBm_NKPkbKJCLJAbuLyxJNf-5YFofv
 let pendingVerificationEmail="";
 async function checkTrialEmailUsed(email){
  try{
-  let response=await fetch(TRIAL_CHECK_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email})});
+  let response=await fetch(TRIAL_CHECK_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,deviceId:getDeviceId()})});
   let result=null;try{result=await response.json()}catch(_){}
   if(response.ok&&result&&typeof result.alreadyUsed==="boolean"){
-   return{alreadyUsed:result.alreadyUsed,networkError:false};
+   return{alreadyUsed:result.alreadyUsed,blocked:!!result.blocked,networkError:false};
   }
   return{alreadyUsed:false,networkError:false};
  }catch(err){
@@ -798,7 +798,12 @@ async function submitEmailGateStep1(e){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert("Enter a valid email address.");return}
  let submitBtn=e&&e.target?e.target.querySelector("button"):null;
  if(submitBtn){submitBtn.disabled=true;submitBtn.textContent="Checking..."}
- let{alreadyUsed}=await checkTrialEmailUsed(email);
+ let{alreadyUsed,blocked}=await checkTrialEmailUsed(email);
+ if(blocked){
+  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Send Verification Code"}
+  alert("We can't start a trial for this email or device. If you think this is a mistake, please contact the ProCoach OS team.");
+  return;
+ }
  if(alreadyUsed){
   if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Send Verification Code"}
   alert("This email has already used a free trial. If that's you, enter a Basic or Premium license key on the Account page instead — or use a different email to start a new trial.");
@@ -893,24 +898,24 @@ async function submitEmailGateStep2(e){
  let overlay=document.getElementById("emailGateOverlay");if(overlay)overlay.remove();
  nav();renderAll();applyTheme(document.documentElement.classList.contains("light")?"light":"dark");checkPlanTransition();
 }
-function daysLeftFromStart(trialStartedAt){
+function daysLeftFromStart(trialStartedAt,extraDays){
  let started=new Date((trialStartedAt||today())+"T00:00:00Z");
  let now=new Date();
  let daysElapsed=Math.floor((now-started)/86400000);
- return Math.max(0,TRIAL_DAYS-daysElapsed);
+ return Math.max(0,TRIAL_DAYS+(Number(extraDays)||0)-daysElapsed);
 }
 function getLicenseState(){
  let raw=null;try{raw=JSON.parse(localStorage.getItem(LICENSE_KEY))}catch(e){}
  if(!raw||typeof raw!=="object"){raw={status:"trial",trialStartedAt:today(),licenseKey:"",trialEndedNoticeShown:false,email:""}}
- if(raw.status==="trial"&&daysLeftFromStart(raw.trialStartedAt)<=0){raw.status="expired"}
+ if(raw.status==="trial"&&(raw.endedNow||daysLeftFromStart(raw.trialStartedAt,raw.extraDays)<=0)){raw.status="expired"}
  try{localStorage.setItem(LICENSE_KEY,JSON.stringify(raw))}catch(e){}
  return raw;
 }
 function saveLicenseState(state){try{localStorage.setItem(LICENSE_KEY,JSON.stringify(state))}catch(e){}}
-function trialDaysLeft(){let lic=getLicenseState();return lic.status==="trial"?daysLeftFromStart(lic.trialStartedAt):0}
+function trialDaysLeft(){let lic=getLicenseState();return lic.status==="trial"?daysLeftFromStart(lic.trialStartedAt,lic.extraDays):0}
 function isPremium(){let lic=getLicenseState();return lic.status==="premium"||lic.status==="trial"}
 function isBasic(){return getLicenseState().status==="basic"}
-function isLocked(){return getLicenseState().status==="expired"}
+function isLocked(){let st=getLicenseState().status;return st==="expired"||st==="blocked"}
 function requirePremium(featureLabel){
  if(isPremium())return true;
  if(isLocked()){showLockedMessage();return false}
@@ -929,11 +934,46 @@ function requireWriteAccess(){
  return false;
 }
 function showLockedMessage(){
+ if(getLicenseState().status==="blocked"){showBlockedScreen();return}
  modal(`<div class="sheetHead"><h2>Trial Ended</h2><button class="x" onclick="closeM()">×</button></div>
  <div class="card"><p>Your free trial has ended. Everything you've already logged is still here and you can export a full backup any time, but adding or editing anything new needs a paid plan.</p></div>
  <a href="${BASIC_CHECKOUT_URL}" target="_blank" rel="noopener" class="btn primary full" style="margin-top:14px;display:block;text-align:center;box-sizing:border-box">Buy Basic — ₹299/mo</a>
  <a href="${PREMIUM_CHECKOUT_URL}" target="_blank" rel="noopener" class="btn primary full" style="margin-top:10px;display:block;text-align:center;box-sizing:border-box">Buy Premium — ₹599/mo</a>
  <button class="btn secondary full" style="margin-top:10px" onclick="closeM();go('account')">Already have a key? Enter it</button>`);
+}
+function showBlockedScreen(){
+ if(getLicenseState().status!=="blocked")return;
+ let old=document.getElementById("blockedOverlay");if(old)old.remove();
+ let lic=getLicenseState();
+ let ov=document.createElement("div");
+ ov.id="blockedOverlay";
+ ov.style.cssText="position:fixed;inset:0;z-index:9998;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto";
+ ov.innerHTML=`<div class="card" style="max-width:420px;width:100%">
+  <h1 style="margin-top:0;font-size:var(--fs-7)">Access has ended</h1>
+  <p class="muted">Access to ProCoach OS on this device has been turned off. If you think this is a mistake, please contact the ProCoach OS team.</p>
+  ${lic.blockExport!==false?`<p class="muted" style="margin-top:8px">Your data is still on this device and belongs to you.</p>
+  <button class="btn primary full" style="margin-top:14px" onclick="exportBackup(true)">Export my data</button>`:""}
+  <div id="blockedKeyBox" style="display:none">
+   <label class="full" style="margin-top:12px">License key<input type="text" id="blockedKeyInput" placeholder="e.g. PCOS-XXXX-XXXX-XXXX"></label>
+   <button class="btn primary full" style="margin-top:8px" onclick="submitBlockedLicenseKey()">Activate</button>
+  </div>
+  <button class="btn secondary full" style="margin-top:10px" onclick="document.getElementById('blockedKeyBox').style.display='block';this.style.display='none'">Enter a license key</button>
+ </div>`;
+ document.body.appendChild(ov);
+}
+async function submitBlockedLicenseKey(){
+ let input=document.getElementById("blockedKeyInput");
+ let key=input?input.value.trim():"";
+ if(!key){alert("Enter a license key.");return}
+ let{tier,networkError,deviceLimitReached}=await validateLicenseKey(key);
+ if(networkError){alert("Couldn't reach the license server. Check your connection and try again.");return}
+ if(deviceLimitReached){alert("This license key is already active on the maximum number of devices.");return}
+ if(!tier){alert("That license key doesn't look valid. Please check and try again.");return}
+ let lic=getLicenseState();
+ lic.status=tier;lic.licenseKey=key;lic.lastRevalidatedAt=Date.now();delete lic.blockExport;
+ saveLicenseState(lic);
+ let ov=document.getElementById("blockedOverlay");if(ov)ov.remove();
+ renderAll();
 }
 function showUpgradePrompt(featureLabel){
  let lic=getLicenseState();
@@ -1065,36 +1105,52 @@ const TRIAL_STATUS_API="https://procoachos-dodo.maildinu25.workers.dev/api/trial
 //    license, no manual key entry needed.
 //  - otherwise -> nothing changes, just records that a check happened today.
 const TRIAL_STATUS_CHECK_INTERVAL_MS=24*60*60*1000;
-async function checkTrialStatusIfNeeded(){
+async function checkTrialStatusIfNeeded(force){
  let lic=getLicenseState();
- if(lic.status!=="trial")return;
+ // Paid licences are re-checked by revalidateLicenseIfNeeded(); everyone else with an
+ // email is checked here so a block, an extension or a licence grant reaches the app.
+ if(lic.status!=="trial"&&lic.status!=="expired"&&lic.status!=="blocked")return;
  if(!lic.email)return;
  let now=Date.now();
  let last=lic.lastTrialStatusCheckedAt||0;
- if(now-last<TRIAL_STATUS_CHECK_INTERVAL_MS)return;
+ let gap=lic.status==="trial"?TRIAL_STATUS_CHECK_INTERVAL_MS:60*60*1000;
+ if(!force&&now-last<gap)return;
  let result=null;
  try{
-  let response=await fetch(TRIAL_STATUS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:lic.email})});
+  let response=await fetch(TRIAL_STATUS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:lic.email,deviceId:getDeviceId()})});
   try{result=await response.json()}catch(_){}
   if(!response.ok||!result)return; // couldn't get a definitive answer — try again next time
  }catch(err){
   console.error("Trial status check failed:",err&&err.message?err.message:err);
   return; // network error — fail open, don't touch access
  }
- if(result.status==="suspended"){
-  lic.status="expired";lic.lastTrialStatusCheckedAt=now;
+ lic.lastTrialStatusCheckedAt=now;
+ if(result.status==="blocked"||result.status==="suspended"){
+  lic.status="blocked";lic.blockExport=result.exportAllowed!==false;
   saveLicenseState(lic);
-  renderAll();
+  renderAll();showBlockedScreen();
   return;
  }
  if(result.status==="licensed"&&(result.tier==="basic"||result.tier==="premium")&&result.licenseKey){
-  lic.status=result.tier;lic.licenseKey=result.licenseKey;lic.lastRevalidatedAt=now;lic.lastTrialStatusCheckedAt=now;
+  lic.status=result.tier;lic.licenseKey=result.licenseKey;lic.lastRevalidatedAt=now;delete lic.blockExport;
   saveLicenseState(lic);
+  let ov=document.getElementById("blockedOverlay");if(ov)ov.remove();
   renderAll();
   return;
  }
- // still a plain trial, nothing to change — just record that we checked
- lic.lastTrialStatusCheckedAt=now;
+ if(result.status==="trial"){
+  let extra=Number(result.extraDays)||0,ended=!!result.endedNow;
+  let changed=(lic.extraDays||0)!==extra||!!lic.endedNow!==ended||lic.status==="blocked";
+  lic.extraDays=extra;lic.endedNow=ended;
+  if(lic.status==="blocked"){ // unblocked by the admin
+   delete lic.blockExport;lic.status="trial";
+   let ov=document.getElementById("blockedOverlay");if(ov)ov.remove();
+  }
+  if(lic.status==="expired"&&!ended&&!lic.licenseKey&&daysLeftFromStart(lic.trialStartedAt,extra)>0){lic.status="trial";lic.trialEndedNoticeShown=false}
+  saveLicenseState(lic);
+  if(changed)renderAll();
+  return;
+ }
  saveLicenseState(lic);
 }
 function deactivateLicense(){
@@ -1872,7 +1928,7 @@ function initApp(){
   [...new Set(db.players.map(p=>p.team).filter(Boolean))].forEach(name=>{if(!db.teams.some(t=>t.name===name))db.teams.push({id:uid("team"),name,category:"",notes:""})});
   if(needsEmailGate()){showEmailGate()}
   else{
-   nav();renderAll();applyTheme(document.documentElement.classList.contains("light")?"light":"dark");checkPlanTransition();revalidateLicenseIfNeeded();checkTrialStatusIfNeeded();
+   nav();renderAll();applyTheme(document.documentElement.classList.contains("light")?"light":"dark");checkPlanTransition();showBlockedScreen();revalidateLicenseIfNeeded();checkTrialStatusIfNeeded();
    checkTodaysSessionReminder();lockShow();timerResume();
    // Restore whichever page was open before this load — iOS can fully
    // reload a standalone Home Screen app when returning from a
@@ -9773,7 +9829,7 @@ function deleteProfile(id){
  if(activeId===id){localStorage.setItem(ACTIVE_KEY,profiles[0].id);location.reload()}
  else accountPage();
 }
-async function exportBackup(){
+async function exportBackup(silent){
  let exportData={...db,_license:getLicenseState()};
  try{let sm=await scorerDbAll();if(sm.length)exportData._scorerMatches=sm}catch(e){}
  try{let vm=await vmExportAll();if(vm.length)exportData._videoMoments=vm}catch(e){}
@@ -9784,7 +9840,7 @@ async function exportBackup(){
  URL.revokeObjectURL(url);
  localStorage.setItem("coachbook_last_backup",today());
  refreshBackupBadge();
- accountPage();
+ if(!silent)accountPage();
 }
 function handleRestoreFile(input){
  let file=input.files&&input.files[0];if(!file)return;
@@ -10442,6 +10498,9 @@ function accountPage(){
    ${buyPremiumBtn}
    <div class="muted" style="margin:10px 0 -4px;font-size:var(--fs-2)">Already bought a Premium key? Enter it below instead.</div>
    ${licenseKeyField.replace("Activate","Upgrade to Premium")}<div><button class="linkDanger" onclick="deactivateLicense()">Remove license from this device</button></div>${emailLine}`
+  :lic.status==="blocked"
+  ?`<div><b>Access ended</b> <span class="tag" style="background:var(--redTint);color:var(--red)">Locked</span><div class="muted">Access on this device has been turned off. Your data is still here and exportable.</div></div>
+   ${licenseKeyField}${emailLine}`
   :lic.status==="expired"
   ?`<div><b>Trial Ended</b> <span class="tag" style="background:var(--redTint);color:var(--red)">Locked</span><div class="muted">Everything you've logged is still here and exportable, but adding or editing anything new needs a paid plan — Basic or Premium.</div></div>
    ${buyBasicBtn}${buyPremiumBtn}
