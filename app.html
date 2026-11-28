@@ -476,7 +476,7 @@ h3{font-family:'Sora',sans-serif;font-size:16px;font-weight:700;line-height:1.3}
 .rptT th{font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);text-align:left;padding:3px 4px;border-bottom:2px solid var(--line);font-weight:800}
 .rptT th.n,.rptT td.n{text-align:right;font-variant-numeric:tabular-nums}.rptT th.gh{text-align:center;border-bottom:1px solid var(--line)}
 .rptT td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}.rptT tr{break-inside:avoid;page-break-inside:avoid}
-.rptSm{font-size:10px;color:var(--muted);font-weight:400}.rptLg{font-size:11px;color:var(--muted);margin:4px 0 0}.ttl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ttl .t{background:var(--surface2);border-radius:10px;padding:9px 10px;border-left:3px solid var(--g);break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ttl .t.a{border-left-color:var(--blue)}.ttl b{display:block;font-size:19px}.ttl span{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}.ttl em{display:block;font-size:10.5px;color:var(--muted);font-style:normal;margin-top:2px}.rptT th.rd,.rptT td.rd{color:#d32f2f}.rptT td.rd{background:rgba(211,47,47,.08)}.rptKey{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.7;break-inside:avoid}.rptKey .kt{font-size:9.5px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;color:var(--muted)}.rptKey .kg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.rptKey b{display:inline-block;min-width:34px}.rptKey .rd b,.rptKey .rd{color:#d32f2f}.rptKey .rd span{color:var(--text,inherit)}
+.rptSm{font-size:10px;color:var(--muted);font-weight:400}.rptLg{font-size:11px;color:var(--muted);margin:4px 0 0}.ttl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ttl .t{background:var(--surface2);border-radius:10px;padding:9px 10px;border-left:3px solid var(--g);break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ttl .t.a{border-left-color:var(--blue)}.ttl .t.strip{grid-column:1/-1;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;border-left-color:var(--line)}.ttl .t.strip .v b{display:inline;font-size:18px}.ttl .t.strip .g{color:var(--g)}.ttl .t.strip .b{color:var(--blue)}.ttl .t.strip i{font-style:normal;color:var(--muted)}.ttl b{display:block;font-size:19px}.ttl span{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}.ttl em{display:block;font-size:10.5px;color:var(--muted);font-style:normal;margin-top:2px}.rptT th.rd,.rptT td.rd{color:#d32f2f}.rptT td.rd{background:rgba(211,47,47,.08)}.rptKey{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.7;break-inside:avoid}.rptKey .kt{font-size:9.5px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;color:var(--muted)}.rptKey .kg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.rptKey b{display:inline-block;min-width:34px}.rptKey .rd b,.rptKey .rd{color:#d32f2f}.rptKey .rd span{color:var(--text,inherit)}
 @media print,screen and (min-width:720px){.rptCols{column-count:2;column-gap:14px}.rptCols>*{break-inside:avoid;page-break-inside:avoid}}
 @media print{
 .report .rptT tr.tot td{background:#eef1f5!important;color:#12201a!important;border-color:#334!important}.report .rptT{font-size:8.5pt;min-width:0}.report .rptT th{font-size:7pt;color:#556!important;border-color:#d9e4df!important}.report .rptT td{border-color:#e3ece8!important;color:#111}.report .rptSm,.report .rptLg{font-size:7pt;color:#667!important}
@@ -8642,42 +8642,34 @@ function tourSetBars(id){let t=db.tournaments.find(x=>x.id===id);if(!t)return;
  let x=parseInt(a),y=parseInt(b);if(x>0)t.barOne=x;if(y>0)t.barMulti=y;save();buildTournamentReport(id)}
 function tourTeamHtml(matches,t){
  let F={m:new Set(),n:0,b:0,r:0,w:0,all:0},A={m:new Set(),n:0,b:0,r:0,w:0,all:0};
- let one={hi:null,lo:null,cHi:null,cLo:null,big:0,held:0,nF:0,nA:0},mul={hi:null,lo:null,big:0,lead:0,leadN:0,dec:0,twice:0,mN:0,nF:0,nA:0},all={hi:null,cLo:null};
  let barOne=(t&&t.barOne)||150,barMulti=(t&&t.barMulti)||300;
- let best=(cur,v,opp,hiWins)=>cur===null||(hiWins?v>cur.v:v<cur.v)?{v,opp}:cur;
+ let S={hi:[null,null],lo:[null,null],one:[0,0,0,0],mul:[0,0,0,0],dec:[0,0],multiN:0,oneN:0};
+ let best=(cur,i,opp,hiWins)=>cur===null||(hiWins?i.r>cur.i.r:i.r<cur.i.r)?{i,opp}:cur;
  matches.forEach(m=>{let X=tourInnings(m);if(!X.list.length)return;let opp=m.opp||"Opposition";
-  let our=X.list.filter(i=>i.ours),op=X.list.filter(i=>!i.ours);
-  our.forEach(i=>{F.m.add(m.id);F.n++;F.b+=i.b;F.r+=i.r;F.w+=i.w||0;if(i.w!==null&&i.w>=10&&!i.dec)F.all++;all.hi=best(all.hi,i.r,opp,true)});
-  op.forEach(i=>{A.m.add(m.id);A.n++;A.b+=i.b;A.r+=i.r;A.w+=i.w||0;if(i.w!==null&&i.w>=10)A.all++;all.cLo=best(all.cLo,i.r,opp,false)});
-  let G=X.multi?mul:one;G.nF+=our.length;G.nA+=op.length;
-  if(X.multi){mul.mN++;our.forEach(i=>{if(i.r>=barMulti)mul.big++;if(i.dec)mul.dec++});
-   if(op.filter(i=>i.w!==null&&i.w>=10).length>=2)mul.twice++;
-   if(our.length&&op.length){mul.leadN++;if(our[0].r>op[0].r)mul.lead++}}
-  else{our.forEach(i=>{if(i.r>=barOne)one.big++;one.lo=best(one.lo,i.r,opp,false)});op.forEach(i=>{if(i.r<barOne*0.8)one.held++;one.cHi=best(one.cHi,i.r,opp,true)})}
- });
+  X.multi?S.multiN++:S.oneN++;
+  X.list.forEach(i=>{let k=i.ours?0:1,Z=i.ours?F:A;Z.m.add(m.id);Z.n++;Z.b+=i.b;Z.r+=i.r;Z.w+=i.w||0;
+   if(i.w!==null&&i.w>=10&&!(i.ours&&i.dec))Z.all++;
+   S.hi[k]=best(S.hi[k],i,opp,true);S.lo[k]=best(S.lo[k],i,opp,false);
+   let G=X.multi?S.mul:S.one;G[k*2+1]++;if(i.r>=(X.multi?barMulti:barOne))G[k*2]++;
+   if(X.multi&&i.dec)S.dec[k]++})});
  if(!F.n&&!A.n)return "";
  let td=v=>`<td class="n">${v}</td>`,rr=(r,b)=>b?(r*6/b).toFixed(1):"—",avg=(r,w)=>w?(r/w).toFixed(1):"—";
  let tb=`<div class="rptTW"><table class="rptT" style="min-width:0"><tr><th></th><th class="n">M</th><th class="n">Inn</th><th class="n">Overs</th><th class="n">Runs</th><th class="n">Wkts</th><th class="n">RR</th><th class="n">Avg</th></tr>
  <tr><td><b>For</b> <span class="rptSm">our batting</span></td>${td(F.m.size)}${td(F.n)}${td(F.b?ballsToOv(F.b):"—")}${td("<b>"+F.r+"</b>")}${td(F.w+" lost")}${td(rr(F.r,F.b))}${td(avg(F.r,F.w))}</tr>
  <tr><td><b>Against</b> <span class="rptSm">our bowling</span></td>${td(A.m.size)}${td(A.n)}${td(A.b?ballsToOv(A.b):"—")}${td("<b>"+A.r+"</b>")}${td(A.w+" taken")}${td(rr(A.r,A.b))}${td(avg(A.r,A.w))}</tr></table></div>`;
  let T=(v,l,sub,a)=>`<div class="t${a?" a":""}"><b>${v}</b><span>${l}</span><em>${sub}</em></div>`,tiles=[];
- let vs=x=>x?"vs "+esc(x.opp):"";
- if(F.n)tiles.push(T(F.all,"We were all out","of "+F.n+" innings"));
- if(A.n)tiles.push(T(A.all,"Opposition all out","of "+A.n+" innings",1));
- if(all.hi)tiles.push(T(all.hi.v,"Highest total",vs(all.hi)));
- if(all.cLo)tiles.push(T(all.cLo.v,"Lowest conceded",vs(all.cLo),1));
- if(one.nF||one.nA){
-  if(one.lo)tiles.push(T(one.lo.v,"Lowest total (one-day)",vs(one.lo)));
-  if(one.cHi)tiles.push(T(one.cHi.v,"Highest conceded (one-day)",vs(one.cHi),1));
-  if(one.nF)tiles.push(T(one.big,"Scores over "+barOne,"of "+one.nF+" innings"));
-  if(one.nA)tiles.push(T(one.held,"Opp. held under "+Math.round(barOne*0.8),"of "+one.nA+" innings",1))}
- if(mul.mN){
-  tiles.push(T(mul.big,"Scores of "+barMulti+"+","of "+mul.nF+" innings"));
-  if(mul.leadN)tiles.push(T(mul.lead,"First-innings leads","of "+mul.leadN+" match"+(mul.leadN===1?"":"es"),1));
-  tiles.push(T(mul.dec,"Declarations","by us"));
-  tiles.push(T(mul.twice,"Opp. bowled out twice","all 20 wickets",1))}
- let note=(one.nF||one.nA)&&mul.mN?"One-day and multi-day matches are counted in the table together. The tiles marked one-day or with a score bar count only that format.":"";
- return `<h2>Team performance · Overall</h2>${tb}<div class="ttl">${tiles.join("")}</div><div class="rptLg" style="margin-top:8px">RR = runs per over. Avg = runs per wicket. Overs = overs faced (For) and bowled (Against). Only matches with scores entered count.${note?" "+note:""} <a href="#" class="noPrint" onclick="tourSetBars('${t?t.id:""}');return false">Change score bars (${barOne} / ${barMulti})</a></div>`}
+ let sc=x=>x?`${x.i.r}${x.i.w===null?"":"/"+x.i.w}${x.i.dec?"d":""}`:"—",vs=x=>x?"vs "+esc(x.opp):"";
+ let pair=(l1,l2,f,sub1,sub2)=>{tiles.push(T(f(0),l1,sub1(0)),T(f(1),l2,sub2(1),1))};
+ let strip=(l,sub,a,b)=>tiles.push(`<div class="t strip"><div><span>${l}</span><em>${sub}</em></div><div class="v"><b class="g">${a}</b><i> / </i><b class="b">${b}</b></div></div>`);
+ if(F.n&&A.n){
+  pair("Our highest total","Opp. highest total",k=>sc(S.hi[k]),k=>vs(S.hi[k]),k=>vs(S.hi[k]));
+  pair("Our lowest total","Opp. lowest total",k=>sc(S.lo[k]),k=>vs(S.lo[k]),k=>vs(S.lo[k]));
+  if(S.oneN&&S.one[1]+S.one[3])strip("Scores over "+barOne,"innings of "+S.one[1]+" / "+S.one[3],S.one[0],S.one[2]);
+  if(S.multiN)strip("Scores of "+barMulti+"+","innings of "+S.mul[1]+" / "+S.mul[3],S.mul[0],S.mul[2]);
+  if(S.multiN)strip("Declarations","innings of "+S.mul[1]+" / "+S.mul[3],S.dec[0],S.dec[1]);
+  strip("All out","innings ended all out",F.all,A.all)}
+ let note=S.oneN&&S.multiN?"One-day and multi-day matches are counted together in the table; the score-bar tiles count each format against its own bar.":"";
+ return `<h2>Team performance · Overall</h2>${tb}<div class="ttl">${tiles.join("")}</div><div class="rptLg" style="margin-top:8px">RR = runs per over. Avg = runs per wicket. Overs = overs faced (For) and bowled (Against). 412/6d = declared at 6 down. Only matches with scores entered count.${note?" "+note:""} <a href="#" class="noPrint" onclick="tourSetBars('${t?t.id:""}');return false">Change score bars (${barOne} / ${barMulti})</a></div>`}
 function tourStatsHtml(matches,names,PL,tour){
  let rows=names.map(n=>{let a=PL.find(x=>sameName(x.name,n));return {n,a,g:tourGames(matches,n,a)}});
  let td=v=>`<td class="n">${v}</td>`,out=tourTeamHtml(matches,tour);
