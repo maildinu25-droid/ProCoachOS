@@ -476,7 +476,7 @@ h3{font-family:'Sora',sans-serif;font-size:16px;font-weight:700;line-height:1.3}
 .rptT th{font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);text-align:left;padding:3px 4px;border-bottom:2px solid var(--line);font-weight:800}
 .rptT th.n,.rptT td.n{text-align:right;font-variant-numeric:tabular-nums}.rptT th.gh{text-align:center;border-bottom:1px solid var(--line)}
 .rptT td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}.rptT tr{break-inside:avoid;page-break-inside:avoid}
-.rptSm{font-size:10px;color:var(--muted);font-weight:400}.rptLg{font-size:11px;color:var(--muted);margin:4px 0 0}
+.rptSm{font-size:10px;color:var(--muted);font-weight:400}.rptLg{font-size:11px;color:var(--muted);margin:4px 0 0}.rptT th.rd,.rptT td.rd{color:#d32f2f}.rptT td.rd{background:rgba(211,47,47,.08)}.rptKey{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.7;break-inside:avoid}.rptKey .kt{font-size:9.5px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;color:var(--muted)}.rptKey .kg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.rptKey b{display:inline-block;min-width:34px}.rptKey .rd b,.rptKey .rd{color:#d32f2f}.rptKey .rd span{color:var(--text,inherit)}
 @media print,screen and (min-width:720px){.rptCols{column-count:2;column-gap:14px}.rptCols>*{break-inside:avoid;page-break-inside:avoid}}
 @media print{
 .report .rptT{font-size:8.5pt;min-width:0}.report .rptT th{font-size:7pt;color:#556!important;border-color:#d9e4df!important}.report .rptT td{border-color:#e3ece8!important;color:#111}.report .rptSm,.report .rptLg{font-size:7pt;color:#667!important}
@@ -7818,8 +7818,8 @@ function matchFlowReportHtml(m){
  return out}
 function matchFieldingTableHtml(m){
  let L=m.fieldingReview||[];if(!L.length)return "";
- let hasM=L.some(r=>r.missedRO||r.missedSt),d=v=>esc(v||"-");
- return `<table class="reportTable"><tr><th>Player</th><th>Catches</th><th>Dropped</th><th>Run outs</th>${hasM?"<th>Missed RO</th>":""}<th>Stumpings</th>${hasM?"<th>Missed St</th>":""}<th>Misfields</th></tr>${L.map(r=>`<tr><td>${esc(r.name)}</td><td>${d(r.catches)}</td><td>${d(r.drops)}</td><td>${d(r.runouts)}</td>${hasM?`<td>${d(r.missedRO)}</td>`:""}<td>${d(r.stumpings)}</td>${hasM?`<td>${d(r.missedSt)}</td>`:""}<td>${d(r.misfields)}</td></tr>`).join("")}</table>`}
+ let d=v=>esc(v||"-"),rd=v=>`<td style="color:#d32f2f;background:rgba(211,47,47,.08)">${d(v)}</td>`,rh=t=>`<th style="color:#d32f2f">${t}</th>`;
+ return `<table class="reportTable"><tr><th>Player</th><th>CT</th>${rh("CDR")}<th>RO</th>${rh("MRO")}<th>ST</th>${rh("MST")}<th>MF</th></tr>${L.map(r=>`<tr><td>${esc(r.name)}</td><td>${d(r.catches)}</td>${rd(r.drops)}<td>${d(r.runouts)}</td>${rd(r.missedRO)}<td>${d(r.stumpings)}</td>${rd(r.missedSt)}<td>${d(r.misfields)}</td></tr>`).join("")}</table>${fldKeyHtml()}`}
 function matchReportView(id){
  let m=db.matches.find(x=>x.id===id);if(!m)return;
  let tournament=m.tournamentId?db.tournaments.find(t=>t.id===m.tournamentId):null;
@@ -8206,12 +8206,12 @@ function playerPerfCardsHtml(roster,matches,sessions){
  rows.sort((x,y)=>y.played-x.played||((y.a?y.a.runs:0)-(x.a?x.a.runs:0))||((y.a?y.a.w:0)-(x.a?x.a.w:0)));
  let rowHtml=rows.map(({p,a,played})=>{
   let at=att.find(x=>x.p===p),bat=a&&a.inns,bow=a&&a.bowlInns;
-  let fld=(a&&a.fldInns&&(a.ct+a.dr+a.ro+a.st+a.mf+a.mro+a.mst>0))?[a.ct?a.ct+"c":"",a.dr?a.dr+"d":"",a.ro?a.ro+"ro":"",a.mro?a.mro+"mro":"",a.st?a.st+"st":"",a.mst?a.mst+"mst":"",a.mf?a.mf+"mf":""].filter(Boolean).join(" "):"–";
+  let fld=(a&&a.fldInns&&(a.ct+a.dr+a.ro+a.st+a.mf+a.mro+a.mst>0))?[a.ct?"CT "+a.ct:"",a.dr?`<span style="color:#d32f2f">CDR ${a.dr}</span>`:"",a.ro?"RO "+a.ro:"",a.mro?`<span style="color:#d32f2f">MRO ${a.mro}</span>`:"",a.st?"ST "+a.st:"",a.mst?`<span style="color:#d32f2f">MST ${a.mst}</span>`:"",a.mf?"MF "+a.mf:""].filter(Boolean).join(" · "):"–";
   return `<tr><td><b>${esc(p.name)}</b>${p.role?`<div class="rptSm">${esc(p.role)}</div>`:""}</td><td class="n">${played}/${N}</td>`
    +(bat?`<td class="n">${a.inns}</td><td class="n">${a.runs}</td><td class="n">${a.hs}${a.hsNo?"*":""}</td><td class="n">${batAvgText(a)}</td><td class="n">${batSrText(a)}</td>`:`<td class="n" colspan="5" style="text-align:center">–</td>`)
    +(bow?`<td class="n">${a.w}</td><td class="n">${ballsToOv(a.ob)}</td><td class="n">${a.rc}</td><td class="n">${econText(a)}</td><td class="n">${a.bw}/${a.br}</td>`:`<td class="n" colspan="5" style="text-align:center">–</td>`)
    +`<td class="n">${fld}</td></tr>`}).join("");
- return `<div class="rptTW"><table class="rptT"><tr><th rowspan="2">Player</th><th rowspan="2" class="n">Played</th><th colspan="5" class="gh">Batting</th><th colspan="5" class="gh">Bowling</th><th rowspan="2" class="n">Fielding</th></tr><tr><th class="n">Inns</th><th class="n">Runs</th><th class="n">HS</th><th class="n">Avg</th><th class="n">SR</th><th class="n">Wkts</th><th class="n">Ov</th><th class="n">Runs</th><th class="n">Econ</th><th class="n">Best</th></tr>${rowHtml}</table></div><div class="rptLg">Fielding: c catches · d dropped · ro run outs · st stumpings · mf misfields.</div>`}
+ return `<div class="rptTW"><table class="rptT"><tr><th rowspan="2">Player</th><th rowspan="2" class="n">Played</th><th colspan="5" class="gh">Batting</th><th colspan="5" class="gh">Bowling</th><th rowspan="2" class="n">Fielding</th></tr><tr><th class="n">Inns</th><th class="n">Runs</th><th class="n">HS</th><th class="n">Avg</th><th class="n">SR</th><th class="n">Wkts</th><th class="n">Ov</th><th class="n">Runs</th><th class="n">Econ</th><th class="n">Best</th></tr>${rowHtml}</table></div>${fldKeyHtml()}`}
 function playerMatchStatsHtml(p,matches){
  let s=matchStatsAgg(matches,p.name).players[0];if(!s)return "";
  let h="";
@@ -8621,12 +8621,14 @@ function tourMatchStars(m){
 }
 function tourGames(matches,n,a){return matches.filter(m=>(m.playingXI||[]).some(x=>sameName(x,n))||(a&&a.mats[m.id])).length}
 function tourTbl(cols,body,tot){return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th${i?' class="n"':''}>${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
+function fldKeyHtml(){return `<div class="rptKey"><div class="kt">Fielding key</div><div class="kg"><div><b>CT</b> Catches taken</div><div class="rd"><b>CDR</b> <span>Catches dropped</span></div><div><b>RO</b> Run outs effected</div><div class="rd"><b>MRO</b> <span>Missed run outs</span></div><div><b>ST</b> Stumpings effected</div><div class="rd"><b>MST</b> <span>Missed stumpings</span></div><div><b>MF</b> Misfields</div><div class="rd" style="font-weight:400"><span>Red = chances missed</span></div></div></div>`}
+function fldTbl(cols,body,tot){return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th class="${i?"n":""}${["CDR","MRO","MST"].includes(c)?" rd":""}">${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
 function tourFieldingTableHtml(PL){
  let R=PL.filter(p=>p.ct+p.st+p.ro+p.dr+p.mf+p.mro+p.mst>0).sort((a,b)=>(b.ct+b.st+b.ro)-(a.ct+a.st+a.ro)||b.ct-a.ct);
  if(!R.length)return "";
- let td=v=>`<td class="n">${v}</td>`,sum=k=>R.reduce((x,p)=>x+p[k],0),tot=`<tr class="tot"><td><b>Squad</b></td>${td(sum("ct"))}${td(sum("dr"))}${td(sum("ro"))}${td(sum("mro"))}${td(sum("st"))}${td(sum("mst"))}${td(sum("mf"))}</tr>`;
- let body=R.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${td(p.ct)}${td(p.dr)}${td(p.ro)}${td(p.mro)}${td(p.st||"–")}${td(p.mst||"–")}${td(p.mf)}</tr>`).join("");
- return `<div style="margin-top:12px">${tourTbl(["Player","Ct","Drop","RO","Missed RO","St","Missed St","Mf"],body,tot)}<div class="muted" style="font-size:12px;margin-top:4px">Catches ${fldConv(sum("ct"),sum("dr"))} · Run outs ${fldConv(sum("ro"),sum("mro"))}${sum("st")||sum("mst")?" · Stumpings "+fldConv(sum("st"),sum("mst")):""}</div></div>`}
+ let td=v=>`<td class="n">${v}</td>`,rtd=v=>`<td class="n rd">${v}</td>`,sum=k=>R.reduce((x,p)=>x+p[k],0),tot=`<tr class="tot"><td><b>Squad</b></td>${td(sum("ct"))}${rtd(sum("dr"))}${td(sum("ro"))}${rtd(sum("mro"))}${td(sum("st"))}${rtd(sum("mst"))}${td(sum("mf"))}</tr>`;
+ let body=R.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${td(p.ct)}${rtd(p.dr)}${td(p.ro)}${rtd(p.mro)}${td(p.st||"–")}${rtd(p.mst||"–")}${td(p.mf)}</tr>`).join("");
+ return `<div style="margin-top:12px">${fldTbl(["Player","CT","CDR","RO","MRO","ST","MST","MF"],body,tot)}<div class="muted" style="font-size:12px;margin-top:4px">Catches ${fldConv(sum("ct"),sum("dr"))} · Run outs ${fldConv(sum("ro"),sum("mro"))}${sum("st")||sum("mst")?" · Stumpings "+fldConv(sum("st"),sum("mst")):""}</div>${fldKeyHtml()}</div>`}
 function tourStatsHtml(matches,names,PL){
  let rows=names.map(n=>{let a=PL.find(x=>sameName(x.name,n));return {n,a,g:tourGames(matches,n,a)}});
  let td=v=>`<td class="n">${v}</td>`,out="";
@@ -8640,9 +8642,9 @@ function tourStatsHtml(matches,names,PL){
  if(W.length){
   let ob=W.reduce((t,r)=>t+r.a.ob,0),rc=W.reduce((t,r)=>t+r.a.rc,0),w=W.reduce((t,r)=>t+r.a.w,0),best=W.reduce((t,r)=>(r.a.bw>t.bw||(r.a.bw===t.bw&&r.a.br<t.br))?{bw:r.a.bw,br:r.a.br}:t,{bw:-1,br:0});
   let avg=(x,y)=>y?(x/y).toFixed(1):"–";
-  let body=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(ballsToOv(a.ob))}${td(a.md||0)}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}${td(a.f5w||0)}</tr>`}).join("");
-  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(ballsToOv(ob))}${td(W.reduce((t,r)=>t+(r.a.md||0),0))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}${td(W.reduce((t,r)=>t+(r.a.f5w||0),0))}</tr>`;
-  out+=`<h2>Bowling</h2>${tourTbl(["Player","M","O","Mdns","R","W","Best","Avg","Econ","5W"],body,tot)}`}
+  let body=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.bowlInns)}${td(ballsToOv(a.ob))}${td(a.md||0)}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}${td(a.f5w||0)}</tr>`}).join("");
+  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(W.reduce((t,r)=>t+r.a.bowlInns,0))}${td(ballsToOv(ob))}${td(W.reduce((t,r)=>t+(r.a.md||0),0))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}${td(W.reduce((t,r)=>t+(r.a.f5w||0),0))}</tr>`;
+  out+=`<h2>Bowling</h2>${tourTbl(["Player","M","Inn","O","Mdns","R","W","Best","Avg","Econ","5W"],body,tot)}`}
  if(out)out+=`<div class="muted" style="font-size:12px;margin-top:4px">Worked out from the batting, bowling and fielding entries in each match review.</div>`;
  return out}
 function buildTournamentReport(forceId){
