@@ -472,7 +472,7 @@ h3{font-family:'Sora',sans-serif;font-size:16px;font-weight:700;line-height:1.3}
 .tmBtns{display:flex;gap:8px;align-items:center}.tmBtns .btn{flex:0 0 auto;min-height:52px}.tmBtns .tmBig{flex:1;font-size:var(--fs-5)}
 .tmDone{margin:auto;text-align:center}
 /* ===== Compact report tables ===== */
-.rptTW{overflow-x:auto}.rptT{width:100%;border-collapse:collapse;font-size:12px;min-width:560px}
+.rptT tr.tot td{font-weight:800;border-top:2px solid var(--line)}.rptTW{overflow-x:auto}.rptT{width:100%;border-collapse:collapse;font-size:12px;min-width:560px}
 .rptT th{font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);text-align:left;padding:3px 4px;border-bottom:2px solid var(--line);font-weight:800}
 .rptT th.n,.rptT td.n{text-align:right;font-variant-numeric:tabular-nums}.rptT th.gh{text-align:center;border-bottom:1px solid var(--line)}
 .rptT td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}.rptT tr{break-inside:avoid;page-break-inside:avoid}
@@ -7246,9 +7246,9 @@ function matchActionsReportHtml(m){
  return `<div class="card">${list}${notes}${!list&&!notes?"<p>—</p>":""}</div>`}
 /* ===== Multi-innings scorecards (Test / multi-day) ===== */
 function matchRowsFor(m,key,name){return (m&&m[key]||[]).filter(r=>r&&sameName(r.name,name))}
-var matchInnDraft=[],matchInnActive=1,matchInnFirstOurs=true;
+var matchInnDraft=[],matchInnActive=1,matchInnFirstOurs=true,matchFlowHrs=2;
 const INN_ORD=["1st","2nd","3rd","4th"];
-function matchInnBlank(){return{runs:"",wkts:"",overs:"",declared:false,followOn:false}}
+function matchInnBlank(){return{runs:"",wkts:"",overs:"",declared:false,followOn:false,flow:[],oversLeft:""}}
 function matchMultiOn(){let f=document.querySelector('#matchForm select[name="format"]');return !!f&&MULTI_DAY_FMT(f.value)}
 function matchInnOurs(n){let f=matchInnFirstOurs,fo=!!(matchInnDraft[2]&&matchInnDraft[2].followOn);if(n===1)return f;if(n===2)return !f;if(n===3)return fo?!f:f;return fo?f:!f}
 function matchInnFilled(i){return i&&(String(i.runs)!==""||String(i.wkts)!==""||String(i.overs)!=="")}
@@ -7288,6 +7288,62 @@ function matchInnTab(n){matchInnActive=n;renderMatchInnings()}
 function matchInnAdd(){if(matchInnDraft.length>=4)return;matchInnDraft.push(matchInnBlank());matchInnActive=matchInnDraft.length;renderMatchInnings()}
 function matchInnRemove(){if(matchInnDraft.length<=1)return;let n=matchInnDraft.length;matchDraft.batting=matchDraft.batting.filter(r=>(r.inn||1)!==n);matchDraft.bowling=matchDraft.bowling.filter(r=>(r.inn||1)!==n);matchInnDraft.pop();if(matchInnActive>matchInnDraft.length)matchInnActive=matchInnDraft.length;renderMatchInnings()}
 function matchInnFirstSet(v){matchInnFirstOurs=v==="us";renderMatchInnings()}
+
+/* ===== Match flow (multi-day): score at each break, new ball, declaration ===== */
+var MF_LABELS=["Lunch","Tea","Stumps","Drinks","New ball","Other"];
+function matchFlowCalc(rows){
+ let prev={r:0,w:0,b:0},out=[];
+ (rows||[]).forEach(row=>{
+  let filled=String(row.runs)!==""||String(row.overs)!=="",cur={r:+row.runs||0,w:+row.wkts||0,b:ovToBalls(row.overs)};
+  if(row.label==="New ball"){out.push({row,cur,marker:true,filled,ok:filled});return}
+  let gr=cur.r-prev.r,gw=cur.w-prev.w,gb=cur.b-prev.b,ok=filled&&gr>=0&&gw>=0&&gb>0;
+  out.push({row,cur,gr,gw,gb,rr:gb>0?gr/(gb/6):0,ok,filled});
+  if(filled)prev=cur});
+ return out}
+function matchFlowEdge(g){
+ if(g.gw>=3)return "bowl";
+ if(g.gw===2)return g.rr<3.5?"bowl":"even";
+ if(g.gw===1)return g.rr>=4?"bat":(g.rr<2.5?"bowl":"even");
+ return g.rr>=2.8?"bat":"even"}
+function matchFlowGainText(g){
+ if(!g.filled)return "";
+ if(g.marker)return "New ball taken here";
+ if(!g.ok)return "Check this line: it should be higher than the break before it";
+ return "+"+g.gr+" run"+(g.gr===1?"":"s")+" · "+g.gw+" wicket"+(g.gw===1?"":"s")+" · "+ballsToOv(g.gb)+" ov · RR "+g.rr.toFixed(1)}
+function matchFlowDays(){
+ let f=document.getElementById("matchForm");if(!f)return 3;
+ let a=f.querySelector('[name="date"]'),b=f.querySelector('[name="endDate"]');
+ if(!a||!a.value||!b||!b.value||b.value<=a.value)return 3;
+ return Math.max(1,Math.min(7,Math.round((new Date(b.value)-new Date(a.value))/86400000)+1))}
+function matchFlowAdd(k){
+ let inn=matchInnDraft[k];if(!inn)return;let L=inn.flow,last=L[L.length-1],days=matchFlowDays(),d=1,lab="Lunch";
+ if(last){d=+last.d||1;let i=MF_LABELS.indexOf(last.label);if(last.label==="Lunch")lab="Tea";else if(last.label==="Tea")lab="Stumps";else if(last.label==="Stumps"){lab="Lunch";d=Math.min(days,d+1)}else lab="Lunch"}
+ L.push({d:d,label:lab,runs:"",wkts:"",overs:""});renderMatchInnings()}
+function matchFlowDel(k,r){let inn=matchInnDraft[k];if(!inn)return;inn.flow.splice(r,1);renderMatchInnings()}
+function matchFlowSet(k,r,f,v){
+ let inn=matchInnDraft[k];if(!inn||!inn.flow[r])return;inn.flow[r][f]=f==="d"?+v:v;
+ if(f==="label"){renderMatchInnings();return}
+ matchFlowRefresh(k)}
+function matchFlowRefresh(k){
+ let inn=matchInnDraft[k];if(!inn)return;
+ matchFlowCalc(inn.flow).forEach((g,r)=>{let el=document.getElementById("mfg_"+k+"_"+r);if(el){el.textContent=matchFlowGainText(g);el.style.color=(g.filled&&!g.ok)?"var(--gold)":"var(--g)"}})}
+function matchFlowHrsSet(v){matchFlowHrs=+v;renderMatchInnings()}
+function matchFlowOversLeft(k,v){if(matchInnDraft[k])matchInnDraft[k].oversLeft=v}
+function matchFlowCardHtml(n,i){
+ let k=n-1,days=matchFlowDays(),calc=matchFlowCalc(i.flow);
+ let rows=i.flow.map((r,x)=>{let g=calc[x];
+  let dOpts=Array.from({length:days},(_,d)=>`<option value="${d+1}" ${+r.d===d+1?"selected":""}>Day ${d+1}</option>`).join("");
+  let lOpts=MF_LABELS.map(l=>`<option ${r.label===l?"selected":""}>${l}</option>`).join("");
+  let num=(f,l,ph,step)=>`<label style="font-size:11px;color:var(--muted);font-weight:400">${l}<input type="number" inputmode="${step?"decimal":"numeric"}" ${step?'step="0.1"':""} min="0" placeholder="${ph}" value="${esc(r[f])}" oninput="matchFlowSet(${k},${x},'${f}',this.value)" style="width:100%;font-weight:700;font-size:15px;margin-top:2px"></label>`;
+  return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px"><select onchange="matchFlowSet(${k},${x},'d',this.value)">${dOpts}</select><select onchange="matchFlowSet(${k},${x},'label',this.value)">${lOpts}</select><button type="button" class="btn danger" style="padding:6px 10px" onclick="matchFlowDel(${k},${x})" aria-label="Remove break">×</button></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${num("runs","Runs","0")}${num("wkts","Wickets","0")}${num("overs","Overs","e.g. 42",true)}</div>
+  <div id="mfg_${k}_${x}" style="font-size:12px;margin-top:4px;color:${g.filled&&!g.ok?"var(--gold)":"var(--g)"}">${esc(matchFlowGainText(g))}</div></div>`}).join("");
+ let hrs=[1.5,2,2.5].map(h=>`<button type="button" class="tab${matchFlowHrs===h?" on":""}" onclick="matchFlowHrsSet(${h})" style="padding:6px 12px;border-radius:999px;border:1px solid ${matchFlowHrs===h?"var(--g)":"var(--line)"};background:${matchFlowHrs===h?"var(--mint)":"var(--surface)"};color:var(--ink);font-size:13px">${h} hrs</button>`).join("");
+ return `<div class="card" style="padding:12px 14px;margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>Match flow</b><span class="muted" style="font-size:12px">Optional</span></div>
+ <div class="muted" style="font-size:13px;margin-top:2px">Enter the score at each break, from your scorebook. It fills the session, day and pace sections of the report.</div>
+ ${rows}<button type="button" class="btn secondary" style="margin-top:10px;width:100%;border-style:dashed" onclick="matchFlowAdd(${k})">+ Add a break</button>
+ <div style="margin-top:12px;font-size:13px"><span class="muted">Playing time per session</span><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${hrs}</div></div>
+ ${i.declared?`<label style="display:block;margin-top:12px;font-size:13px">Overs left in the match when declared<input type="number" inputmode="numeric" min="0" value="${esc(i.oversLeft)}" oninput="matchFlowOversLeft(${k},this.value)" style="width:100px;margin-top:4px;font-weight:700"></label>`:""}</div>`}
 function renderMatchInnings(){
  let host=document.getElementById("matchInnBlock"),single=document.getElementById("matchSingleScore"),tots=document.getElementById("matchSingleTotals");
  let on=matchMultiOn();if(single)single.style.display=on?"none":"";if(tots)tots.style.display=on?"none":"";if(host)host.style.display=on?"":"none";
@@ -7307,6 +7363,7 @@ function renderMatchInnings(){
  <div class="card" style="padding:12px 14px;margin-top:8px"><b>${esc(name)} · ${INN_ORD[n-1]} innings total</b>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${fld("runs","Runs",0,"0")}${fld("wkts","Wickets",0,"10")}${fld("overs","Overs",0,"e.g. 68.2",true)}</div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:14px"><label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" class="maChk" ${i.declared?"checked":""} onchange="matchInnSet(${n-1},'declared',this.checked)"> Declared</label>${n===3?`<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" class="maChk" ${i.followOn?"checked":""} onchange="matchInnSet(2,'followOn',this.checked)"> Followed on</label>`:""}</div></div>
+ ${matchFlowCardHtml(n,i)}
  <div class="card" style="padding:12px 14px;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${ours?"Batting":"Our bowling"}</b><div style="display:flex;gap:6px"><button type="button" class="btn secondary" style="padding:6px 10px" onclick="qeOpen('grid',${n});${ours?"":"qeTab('bowl')"}">Enter scores</button><button type="button" class="btn secondary" style="padding:6px 10px" onclick="qeOpen('paste',${n})">Paste</button></div></div>${list}${rows.length?(extras!==null&&rows.length>=(ours?8:4)?`<div class="muted" style="font-size:13px;margin-top:6px">${ours?"Batters":"Bowlers"} ${sum} + extras ${extras} = ${tot}${extras>60?` <span style="color:var(--gold)">· check the figures</span>`:" ✓"}</div>`:`<div class="muted" style="font-size:13px;margin-top:6px">${ours?"Batters":"Bowlers"} so far: ${sum} runs</div>`):""}</div>
  <div id="matchInnSummary" class="card" style="padding:12px 14px;margin-top:10px;background:var(--mint)"></div>
  ${matchInnDraft.length>1?`<button type="button" class="btn secondary" style="margin-top:8px;padding:6px 10px" onclick="if(confirm('Remove the last innings and its scores?'))matchInnRemove()">Remove ${INN_ORD[matchInnDraft.length-1]} innings</button>`:""}`;
@@ -7403,7 +7460,7 @@ ${BOWLING_METRICS.map((metric,i)=>sliderRow(metric,`bowlRating_${i}`,(m.bowlingR
 ${matchSectionHead("fielding","Fielding Review",false)}
 <div id="matchSec-fielding" style="display:none;margin-top:10px">
 <div class="muted" style="font-size:var(--fs-3);margin-bottom:8px">Team fielding counts. Filled automatically from the Fielding tab of the one-screen scorecard; type them here if you only count team totals.</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px"><label>Catches taken<input name="taken" type="number" inputmode="numeric" min="0" value="${esc(m.taken||"")}"></label><label>Catches dropped<input name="missed" type="number" inputmode="numeric" min="0" value="${esc(m.missed||"")}"></label><label>Run outs<input name="runouts" type="number" inputmode="numeric" min="0" value="${esc(m.runouts||"")}"></label><label>Stumpings<input name="stumpings" type="number" inputmode="numeric" min="0" value="${esc(m.stumpings||"")}"></label><label>Misfields<input name="misfields" type="number" inputmode="numeric" min="0" value="${esc(m.misfields||"")}"></label></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px"><label>Catches taken<input name="taken" type="number" inputmode="numeric" min="0" value="${esc(m.taken||"")}"></label><label>Catches dropped<input name="missed" type="number" inputmode="numeric" min="0" value="${esc(m.missed||"")}"></label><label>Run outs<input name="runouts" type="number" inputmode="numeric" min="0" value="${esc(m.runouts||"")}"></label><label>Stumpings<input name="stumpings" type="number" inputmode="numeric" min="0" value="${esc(m.stumpings||"")}"></label><label>Misfields<input name="misfields" type="number" inputmode="numeric" min="0" value="${esc(m.misfields||"")}"></label><label>Missed run-outs<input name="missedRO" type="number" inputmode="numeric" min="0" value="${esc(m.missedRO||"")}"></label><label>Missed stumpings<input name="missedSt" type="number" inputmode="numeric" min="0" value="${esc(m.missedSt||"")}"></label></div>
 <div class="card">
 ${FIELDING_METRICS.map((metric,i)=>sliderRow(metric,`fieldRating_${i}`,(m.fieldingRatings&&m.fieldingRatings[metric])||m.rating||5)).join("")}
 </div>
@@ -7423,7 +7480,7 @@ ${matchSectionHead("learnings","Key Learnings & Training Actions",(m.actionItems
 
 function openMatchForm(existing,mode){
  matchXiShowAll=false;
- matchInnDraft=existing&&Array.isArray(existing.innings)?existing.innings.map(i=>({runs:i.runs===undefined?"":i.runs,wkts:i.wkts===undefined?"":i.wkts,overs:i.overs||"",declared:!!i.declared,followOn:!!i.followOn})):[];
+ matchInnDraft=existing&&Array.isArray(existing.innings)?existing.innings.map(i=>({runs:i.runs===undefined?"":i.runs,wkts:i.wkts===undefined?"":i.wkts,overs:i.overs||"",declared:!!i.declared,followOn:!!i.followOn,flow:Array.isArray(i.flow)?i.flow.map(f=>({d:f.d,label:f.label,runs:f.runs,wkts:f.wkts,overs:f.overs})):[],oversLeft:i.oversLeft===undefined?"":i.oversLeft})):[];matchFlowHrs=existing&&+existing.sessionHrs>0?+existing.sessionHrs:2;
  matchInnFirstOurs=existing&&Array.isArray(existing.innings)&&existing.innings.length?!!existing.innings[0].ours:!(existing&&existing.batted==="Second");matchInnActive=1;
  matchActionDraft=existing&&Array.isArray(existing.actionItems)?JSON.parse(JSON.stringify(existing.actionItems)):[];
  matchDraft={batting:existing&&existing.battingReview?JSON.parse(JSON.stringify(existing.battingReview)):[],bowling:existing&&existing.bowlingReview?JSON.parse(JSON.stringify(existing.bowlingReview)):[],fielding:existing&&existing.fieldingReview?JSON.parse(JSON.stringify(existing.fieldingReview)):[]};
@@ -7508,11 +7565,12 @@ function qeParse(text,pool){
  });
  return {bat,bowl};
 }
-function fieldSums(a){let S={taken:0,missed:0,runouts:0,stumpings:0,misfields:0};(a||[]).forEach(r=>{S.taken+=+r.catches||0;S.missed+=+r.drops||0;S.runouts+=+r.runouts||0;S.stumpings+=+r.stumpings||0;S.misfields+=+r.misfields||0});return S}
+function fldConv(t,miss){t=+t||0;miss=+miss||0;return miss>0?t+" of "+(t+miss)+" ("+Math.round(t/(t+miss)*100)+"%)":String(t)}
+function fieldSums(a){let S={taken:0,missed:0,runouts:0,stumpings:0,misfields:0,missedRO:0,missedSt:0};(a||[]).forEach(r=>{S.taken+=+r.catches||0;S.missed+=+r.drops||0;S.runouts+=+r.runouts||0;S.stumpings+=+r.stumpings||0;S.misfields+=+r.misfields||0;S.missedRO+=+r.missedRO||0;S.missedSt+=+r.missedSt||0});return S}
 function syncTeamFielding(){let a=matchDraft.fielding||[];if(!a.length)return;let S=fieldSums(a);Object.keys(S).forEach(k=>{let el=document.querySelector('#matchForm input[name="'+k+'"]');if(el)el.value=S[k]})}
 function renderFieldingRows(){let el=document.getElementById("fieldingSummary");if(!el)return;let a=(matchDraft.fielding||[]).filter(r=>r.name);
  if(!a.length){el.innerHTML='<span class="muted">No fielding yet. Add catches, drops and run outs per player, or type team counts in Fielding Review.</span>';return}
- let S=fieldSums(a);el.innerHTML=`<b>${a.length}</b> fielders · <b>${S.taken}</b> catches · <b>${S.missed}</b> dropped · <b>${S.runouts}</b> run outs`+(S.stumpings?` · <b>${S.stumpings}</b> stumpings`:"")}
+ let S=fieldSums(a);el.innerHTML=`<b>${a.length}</b> fielders · <b>${S.taken}</b> catches · <b>${S.missed}</b> dropped · <b>${S.runouts}</b> run outs`+(S.stumpings?` · <b>${S.stumpings}</b> stumpings`:"")+(S.missedRO?` · <b>${S.missedRO}</b> missed run outs`:"")+(S.missedSt?` · <b>${S.missedSt}</b> missed stumpings`:"")}
 function qeOpen(mode,inn){
  let multi=matchMultiOn(),qi=multi?(inn||matchInnActive||1):0,inI=r=>!qi||(r.inn||1)===qi;
  let xi=currentXINames();
@@ -7525,7 +7583,7 @@ function qeOpen(mode,inn){
  qe={tab:mode==="paste"?"paste":"bat",pool,note:"",inn:qi,
   bat:batNames.map(n=>{let e=matchDraft.batting.filter(inI).find(r=>r.name===n);return e?{name:n,runs:e.runs||"",balls:e.balls||"",dismissal:e.dismissal||"Not out"}:{name:n,runs:"",balls:"",dismissal:"Not out"}}),
   bowl:bowlNames.map(n=>{let e=matchDraft.bowling.filter(inI).find(r=>r.name===n);return e?{name:n,overs:e.overs||"",runs:e.runs||"",wickets:e.wickets||""}:{name:n,overs:"",runs:"",wickets:""}}),
-  field:allN.map(n=>{let e=(matchDraft.fielding||[]).find(r=>r.name===n);return e?{name:n,ct:e.catches||"",dr:e.drops||"",ro:e.runouts||"",st:e.stumpings||"",mf:e.misfields||""}:{name:n,ct:"",dr:"",ro:"",st:"",mf:""}})};
+  field:allN.map(n=>{let e=(matchDraft.fielding||[]).find(r=>r.name===n);return e?{name:n,ct:e.catches||"",dr:e.drops||"",ro:e.runouts||"",st:e.stumpings||"",mf:e.misfields||"",mro:e.missedRO||"",mst:e.missedSt||""}:{name:n,ct:"",dr:"",ro:"",st:"",mf:"",mro:"",mst:""}})};
  let ov=document.getElementById("qeOv");if(ov)ov.remove();
  ov=document.createElement("div");ov.id="qeOv";
  ov.style.cssText="position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)";
@@ -7576,9 +7634,9 @@ function qeRender(keep){
   ${qe.bat.map((r,i)=>{let std=DISMISSAL_TYPES.filter(d=>d!=="Other");let cur=r.dismissal||"Not out";let list=[...std,QE_DNB];if(!list.includes(cur))list.push(cur);
    return `<div style="display:grid;grid-template-columns:22px 1.2fr .6fr .6fr 1fr 24px;gap:6px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line);${r.dismissal===QE_DNB?"opacity:.6":""}"><div style="display:grid;gap:2px"><button type="button" onclick="qeMove(${i},-1)" style="height:19px;width:22px;padding:0;border:0;border-radius:5px;background:var(--surface2);color:var(--muted);font-size:10px">▲</button><button type="button" onclick="qeMove(${i},1)" style="height:19px;width:22px;padding:0;border:0;border-radius:5px;background:var(--surface2);color:var(--muted);font-size:10px">▼</button></div>${qeNameCell(r,i)}${inp(i,"runs",r.runs)}${inp(i,"balls",r.balls)}<select style="width:100%;height:40px;padding:0 4px;line-height:1.2;font-size:12px;border-radius:10px;${r.chk?"border:1px solid var(--gold)":""}" onchange="qeSet(${i},'dismissal',this.value);this.style.opacity=1">${list.map(d=>`<option ${d===cur?"selected":""}>${esc(d)}</option>`).join("")}</select><button type="button" class="miniBtn" style="width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:var(--surface2);color:var(--muted)" onclick="qeRemove(${i})">×</button></div>`}).join("")||empty("No players. Tick the Playing XI first.")}`;
  }else if(tab==="field"){
-  body=`<div class="muted" style="font-size:12px;margin-bottom:8px">CT catches · DR dropped · RO run outs · ST stumpings · MF misfields. Leave blank for no entry.</div>
+  body=`<div class="muted" style="font-size:12px;margin-bottom:8px">CT catches · DR dropped · RO run outs · ST stumpings · MF misfields. The second line of each player is missed run-outs and missed stumpings. Leave blank for no entry.</div>
   <div style="display:grid;grid-template-columns:1.3fr repeat(5,.6fr);gap:5px;padding:0 2px 4px" class="muted"><span style="font-size:11px;font-weight:700">PLAYER</span>${["CT","DR","RO","ST","MF"].map(h=>`<span style="font-size:11px;font-weight:700;text-align:center">${h}</span>`).join("")}</div>
-  ${qe.field.map((r,i)=>`<div style="display:grid;grid-template-columns:1.3fr repeat(5,.6fr);gap:5px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)">${qeNameCell(r,i)}${["ct","dr","ro","st","mf"].map(k=>inp(i,k,r[k])).join("")}</div>`).join("")||empty("No players.")}`;
+  ${qe.field.map((r,i)=>`<div style="padding:6px 2px;border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:1.3fr repeat(5,.6fr);gap:5px;align-items:center">${qeNameCell(r,i)}${["ct","dr","ro","st","mf"].map(k=>inp(i,k,r[k])).join("")}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px">${[["mro","MISSED RUN-OUT"],["mst","MISSED STUMPING"]].map(a=>`<label style="font-size:10px;font-weight:700;color:var(--muted);text-align:center;letter-spacing:.3px">${a[1]}${inp(i,a[0],r[a[0]])}</label>`).join("")}</div></div>`).join("")||empty("No players.")}`;
  }else{
   body=`<button type="button" class="btn secondary" style="width:100%;margin-bottom:10px" onclick="qeOrderStart()">↕ Tap players in bowling order</button>
   <div style="display:grid;grid-template-columns:22px 1.2fr .7fr .6fr .6fr 24px;gap:6px;padding:0 2px 4px" class="muted"><span></span><span style="font-size:11px;font-weight:700">PLAYER</span><span style="font-size:11px;font-weight:700;text-align:center">OVERS</span><span style="font-size:11px;font-weight:700;text-align:center">RUNS</span><span style="font-size:11px;font-weight:700;text-align:center">WKTS</span><span></span></div>
@@ -7621,7 +7679,7 @@ function qeApply(){
   let old=oldBowl.find(x=>x.name===n);bowlOut.push(tagI({name:n,overs:r.overs,runs:r.runs,wickets:r.wickets,notes:old?old.notes||"":""}))});
  let fldNames=new Set(qe.field.map(rowName).filter(Boolean));
  let fldOut=(matchDraft.fielding||[]).filter(r=>!fldNames.has(r.name));
- qe.field.forEach(r=>{let n=rowName(r);if(!n)return;if(![r.ct,r.dr,r.ro,r.st,r.mf].some(v=>String(v)!==""))return;fldOut.push({name:n,catches:r.ct,drops:r.dr,runouts:r.ro,stumpings:r.st,misfields:r.mf})});
+ qe.field.forEach(r=>{let n=rowName(r);if(!n)return;if(![r.ct,r.dr,r.ro,r.st,r.mf,r.mro,r.mst].some(v=>String(v==null?"":v)!==""))return;fldOut.push({name:n,catches:r.ct,drops:r.dr,runouts:r.ro,stumpings:r.st,misfields:r.mf,missedRO:r.mro||"",missedSt:r.mst||""})});
  matchDraft.batting=otherBat.concat(batOut);matchDraft.bowling=otherBowl.concat(bowlOut);matchDraft.fielding=fldOut;
  let used=new Set([...batOut,...bowlOut,...fldOut].map(r=>r.name));
  document.querySelectorAll('input[name="playingXI"]').forEach(cb=>{if(used.has(cb.value))cb.checked=true});
@@ -7658,11 +7716,12 @@ function saveMatch(e){
  m.battingReview=matchDraft.batting.filter(r=>r.name&&String(r.name).trim());
  m.bowlingReview=matchDraft.bowling.filter(r=>r.name&&String(r.name).trim());
  m.fieldingReview=(matchDraft.fielding||[]).filter(r=>r.name&&String(r.name).trim());
- if(m.fieldingReview.length){let S=fieldSums(m.fieldingReview);m.taken=S.taken;m.missed=S.missed;m.runouts=S.runouts;m.stumpings=S.stumpings;m.misfields=S.misfields}
+ if(m.fieldingReview.length){let S=fieldSums(m.fieldingReview);m.taken=S.taken;m.missed=S.missed;m.runouts=S.runouts;m.stumpings=S.stumpings;m.misfields=S.misfields;m.missedRO=S.missedRO;m.missedSt=S.missedSt}
  m.playingXI=fd.getAll("playingXI");
  m.actionItems=(matchActionDraft||[]).filter(a=>a&&String(a.text||"").trim()).map(a=>{let o=maOwners(a);return {...a,text:String(a.text).trim(),owners:o,owner:o.length?o.join(", "):"Team"}});if(!m.actionItems.length)delete m.actionItems;
  if(matchMultiOn()&&matchInnDraft.some(matchInnFilled)){
-  let team=m.team||"Us";m.innings=matchInnDraft.map((i,k)=>({no:k+1,ours:matchInnOurs(k+1),runs:i.runs===""?"":+i.runs,wkts:i.wkts===""?"":+i.wkts,overs:i.overs||"",declared:!!i.declared,followOn:!!i.followOn})).filter(matchInnFilled);
+  let team=m.team||"Us";m.innings=matchInnDraft.map((i,k)=>({no:k+1,ours:matchInnOurs(k+1),runs:i.runs===""?"":+i.runs,wkts:i.wkts===""?"":+i.wkts,overs:i.overs||"",declared:!!i.declared,followOn:!!i.followOn,flow:(i.flow||[]).filter(f=>String(f.runs)!==""||String(f.overs)!=="").map(f=>({d:+f.d||1,label:f.label||"Other",runs:+f.runs||0,wkts:+f.wkts||0,overs:String(f.overs||"")})),oversLeft:i.declared&&String(i.oversLeft)!==""?+i.oversLeft:""})).filter(matchInnFilled);
+  if(m.innings.some(x=>x.flow&&x.flow.length))m.sessionHrs=matchFlowHrs;else delete m.sessionHrs;
   let sd=matchInnCalc(matchInnDraft,matchInnFirstOurs);
   m.ourRuns=sd.our.n?String(sd.our.r):"";m.ourWkts=sd.our.n?String(sd.our.w):"";m.ourOvers=sd.our.b?ballsToOv(sd.our.b):"";
   m.oppRuns=sd.opp.n?String(sd.opp.r):"";m.oppWkts=sd.opp.n?String(sd.opp.w):"";m.oppOvers=sd.opp.b?ballsToOv(sd.opp.b):"";
@@ -7701,6 +7760,64 @@ function scorerInningsHtml(m){
   ${inn.fow&&inn.fow.length?`<p class="muted" style="margin:6px 0"><b>Fall of wickets:</b> ${inn.fow.map(f=>`${f.n}-${f.runs} (${esc(f.name)}, ${esc(f.over)})`).join(", ")}</p>`:""}
   ${bowl?`<table class="reportTable" style="margin-top:8px"><tr><th>Bowler (${esc(inn.opp)})</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr>${bowl}</table>`:""}</div>`}).join("");
 }
+
+function matchFlowReportHtml(m){
+ let inns=(m.innings||[]);if(!inns.some(i=>i.flow&&i.flow.length||i.declared))return "";
+ let hrs=+m.sessionHrs>0?+m.sessionHrs:2,team=m.team||"Us",opp=m.opp||"Opposition";
+ let nm=i=>i.ours?team:opp,ord=i=>INN_ORD[i.no-1]||"";
+ let calc=inns.map(i=>matchFlowCalc(i.flow||[]));
+ let out="";
+ /* Day by day */
+ let nd=matchDayCount(m),dayRows="";
+ for(let d=1;d<=nd;d++){
+  let parts=[];
+  inns.forEach((i,x)=>{let last=null;calc[x].forEach(g=>{if(!g.marker&&g.ok&&+g.row.d===d)last=g});
+   if(last)parts.push(`${esc(nm(i))} ${ord(i)}: <b>${last.cur.r}${last.cur.w>=10?" all out":"/"+last.cur.w}</b> at ${esc(String(last.row.label).toLowerCase())}`)});
+  if(!parts.length)continue;
+  let dt=m.date?new Date(m.date):null;if(dt){dt.setDate(dt.getDate()+d-1)}
+  dayRows+=`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b style="color:var(--g)">Day ${d}</b>${dt?` <span class="muted">· ${esc(fmtDate(dt.toISOString().slice(0,10)))}</span>`:""}<div style="margin-top:2px">${parts.join(" · ")}</div></div>`}
+ if(dayRows)out+=`<h2>Day by day</h2><div class="card">${dayRows}</div>`;
+ /* Session by session */
+ let sess="",paceB=0,paceN=0;
+ inns.forEach((i,x)=>calc[x].forEach(g=>{
+  if(g.marker||!g.ok)return;
+  let e=matchFlowEdge(g),ourBat=!!i.ours,us=(e==="bat"&&ourBat)||(e==="bowl"&&!ourBat),them=(e==="bat"&&!ourBat)||(e==="bowl"&&ourBat);
+  let chip=e==="even"?["Even","var(--gold)"]:us?["Us","var(--g)"]:["Them","var(--red)"];
+  let w=Math.max(4,Math.min(100,Math.round(g.rr/6*100)));
+  let isSes=["Lunch","Tea","Stumps"].indexOf(g.row.label)>-1;if(isSes){paceB+=g.gb;paceN++}
+  sess+=`<div style="display:grid;grid-template-columns:92px 1fr 56px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><div><b>D${+g.row.d||1} ${esc(g.row.label)}</b><div class="muted" style="font-size:11px">${esc(nm(i))} ${ord(i)}</div></div><div><div style="height:8px;border-radius:4px;background:var(--line);overflow:hidden"><div style="height:100%;width:${w}%;background:${chip[1]}"></div></div><div class="muted" style="font-size:11px;margin-top:3px">${g.gr}/${g.gw} · ${ballsToOv(g.gb)} ov · RR ${g.rr.toFixed(1)}${isSes?" · "+((g.gb/6)/hrs).toFixed(1)+" ov/hr":""}</div></div><div style="text-align:center;font-size:11px;font-weight:700;color:${chip[1]}">${chip[0]}</div></div>`}));
+ if(sess)out+=`<h2>Session by session</h2><div class="card">${sess}<div class="muted" style="font-size:11px;margin-top:8px">The bar shows run rate (full bar is 6 an over). Us, Them and Even are judged from wickets and run rate in that session.</div></div>`;
+ /* Ball age + pace */
+ let ball="";
+ inns.forEach((i,x)=>{let nb=calc[x].find(g=>g.marker&&g.ok);if(!nb)return;
+  let b1=nb.cur.b,r1=nb.cur.r,w1=nb.cur.w,rr1=b1>0?r1/(b1/6):0;
+  let tb=ovToBalls(i.overs),hasTot=String(i.runs)!==""&&tb>b1,r2=(+i.runs||0)-r1,w2=(String(i.wkts)===""?10:+i.wkts)-w1,b2=tb-b1;
+  let ok2=hasTot&&r2>=0&&w2>=0&&b2>0;
+  ball+=`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(nm(i))} ${ord(i)}</b><div class="grid g2" style="margin-top:6px"><div class="card stat"><span>Before new ball</span><b style="font-size:var(--fs-5)">${r1}/${w1}</b><span>${ballsToOv(b1)} ov · RR ${rr1.toFixed(1)}</span></div>${ok2?`<div class="card stat"><span>After new ball</span><b style="font-size:var(--fs-5)">+${r2} · ${w2} wkt${w2===1?"":"s"}</b><span>${ballsToOv(b2)} ov · RR ${(r2/(b2/6)).toFixed(1)}</span></div>`:""}</div></div>`});
+ let pace=paceN?`<div class="card stat" style="margin-top:8px"><span>Overs per hour (full sessions)</span><b style="font-size:var(--fs-5)">${((paceB/6)/(paceN*hrs)).toFixed(1)}</b><span>${paceN} session${paceN===1?"":"s"} at ${hrs} hrs each. 15 an hour is the usual target.</span></div>`:"";
+ if(ball||pace)out+=`<h2>Ball age and pace of play</h2><div class="card">${ball}${pace}</div>`;
+ /* Declarations */
+ let decl="";
+ inns.forEach((i,k)=>{if(!i.declared)return;
+  let T=!!i.ours,Tcum=0,Ocum=0;inns.forEach((j,y)=>{if(y<=k&&!!j.ours===T)Tcum+=+j.runs||0;if(y<k&&!!j.ours!==T)Ocum+=+j.runs||0});
+  let target=Tcum-Ocum+1,w=String(i.wkts)===""?10:+i.wkts,left=String(i.oversLeft)!==""?+i.oversLeft:null;
+  let row=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span class="muted">${a}</span><span style="text-align:right">${b}</span></div>`;
+  let h=row(esc(nm(i))+" declared",`<b>${+i.runs||0}/${w}</b>${left!==null?` · ${left} overs left`:""}`);
+  if(target>0){h+=row("Target set",`<b>${target}</b>`);
+   let c=inns[k+1];
+   if(c&&!!c.ours!==T&&String(c.runs)!==""){let cw=String(c.wkts)===""?10:+c.wkts,cr=+c.runs||0,co=ovToBalls(c.overs)/6;
+    let res;
+    if(cr>=target)res=`${esc(nm(c))} reached it${c.overs?" in "+esc(c.overs)+" overs":""}${left!==null&&c.overs&&left-co>=0?`, with ${ballsToOv(Math.round((left-co)*6))} overs to spare`:""}`;
+    else if(cw>=10)res=`${esc(nm(c))} bowled out for ${cr}, ${target-1-cr} runs short`;
+    else res=`${esc(nm(c))} finished on ${cr}/${cw}, ${target-cr} runs short with ${10-cw} wickets in hand`;
+    h+=row("Chase",res)}}
+  decl+=`<div style="margin-bottom:6px">${h}</div>`});
+ if(decl)out+=`<h2>Declaration</h2><div class="card">${decl}</div>`;
+ return out}
+function matchFieldingTableHtml(m){
+ let L=m.fieldingReview||[];if(!L.length)return "";
+ let hasM=L.some(r=>r.missedRO||r.missedSt),d=v=>esc(v||"-");
+ return `<table class="reportTable"><tr><th>Player</th><th>Catches</th><th>Dropped</th><th>Run outs</th>${hasM?"<th>Missed RO</th>":""}<th>Stumpings</th>${hasM?"<th>Missed St</th>":""}<th>Misfields</th></tr>${L.map(r=>`<tr><td>${esc(r.name)}</td><td>${d(r.catches)}</td><td>${d(r.drops)}</td><td>${d(r.runouts)}</td>${hasM?`<td>${d(r.missedRO)}</td>`:""}<td>${d(r.stumpings)}</td>${hasM?`<td>${d(r.missedSt)}</td>`:""}<td>${d(r.misfields)}</td></tr>`).join("")}</table>`}
 function matchReportView(id){
  let m=db.matches.find(x=>x.id===id);if(!m)return;
  let tournament=m.tournamentId?db.tournaments.find(t=>t.id===m.tournamentId):null;
@@ -7714,12 +7831,12 @@ function matchReportView(id){
  </div>
  <div class="card" style="margin-top:12px"><p><b>Venue:</b> ${esc(m.venue||"—")}</p></div>
  <h2>Foundation</h2><div class="card"><p><b>Conditions:</b> ${esc(m.conditions||"—")}</p></div>
- ${m.scorerInnings?scorerInningsHtml(m):m.innings?`<h2>Scorecard</h2>${m.scoreLine?`<div class="card" style="margin-bottom:6px"><b style="font-size:var(--fs-5)">${esc(m.scoreLine)}</b><div class="muted">${esc(m.team||"Us")} v ${esc(m.opp||"Opposition")}${m.result?" · "+esc(m.result):""}</div></div>`:""}${matchInningsReportHtml(m)}`:`<h2>Batting Review</h2>${battingRows?`<table class="reportTable"><tr><th>Batter</th><th>Runs</th><th>Balls</th><th>Dismissal</th><th>Notes</th></tr>${battingRows}</table>`:empty("No batting entries recorded.")}`}
+ ${m.scorerInnings?scorerInningsHtml(m):m.innings?`<h2>Scorecard</h2>${m.scoreLine?`<div class="card" style="margin-bottom:6px"><b style="font-size:var(--fs-5)">${esc(m.scoreLine)}</b><div class="muted">${esc(m.team||"Us")} v ${esc(m.opp||"Opposition")}${m.result?" · "+esc(m.result):""}</div></div>`:""}${matchInningsReportHtml(m)}${matchFlowReportHtml(m)}`:`<h2>Batting Review</h2>${battingRows?`<table class="reportTable"><tr><th>Batter</th><th>Runs</th><th>Balls</th><th>Dismissal</th><th>Notes</th></tr>${battingRows}</table>`:empty("No batting entries recorded.")}`}
  ${m.battingRatings?`<div class="card" style="margin-top:10px"><b style="display:block;margin-bottom:2px">Batting Assessment · ${avgRatingObj(m.battingRatings).toFixed(1)}/10 avg</b>${metricRows(m.battingRatings)}${m.battingAssessmentNotes?`<p style="margin-top:8px">${esc(m.battingAssessmentNotes)}</p>`:""}</div>`:""}
  ${(m.scorerInnings||m.innings)?"":`<h2>Bowling Review</h2>${bowlingRows?`<table class="reportTable"><tr><th>Bowler</th><th>Overs</th><th>Runs</th><th>Wickets</th><th>Notes</th></tr>${bowlingRows}</table>`:empty("No bowling entries recorded.")}`}
  ${m.bowlingRatings?`<div class="card" style="margin-top:10px"><b style="display:block;margin-bottom:2px">Bowling Assessment · ${avgRatingObj(m.bowlingRatings).toFixed(1)}/10 avg</b>${metricRows(m.bowlingRatings)}${m.bowlingAssessmentNotes?`<p style="margin-top:8px">${esc(m.bowlingAssessmentNotes)}</p>`:""}</div>`:""}
  ${m.scorecardText&&!m.scorerInnings?`<h2>Full Scorecard</h2><div class="card"><pre style="white-space:pre-wrap;word-break:break-word;margin:0;font-family:inherit;font-size:var(--fs-2);line-height:1.5">${esc(m.scorecardText)}</pre></div>`:""}
- <h2>Fielding Review</h2><div class="card">${(m.taken||m.missed||m.runouts||m.misfields||m.stumpings)?`<p>Catches taken ${esc(m.taken||0)} · Dropped ${esc(m.missed||0)} · Run outs ${esc(m.runouts||0)} · Stumpings ${esc(m.stumpings||0)} · Misfields ${esc(m.misfields||0)}</p>`:""}${(m.fieldingReview||[]).length?`<table class="reportTable"><tr><th>Player</th><th>Catches</th><th>Dropped</th><th>Run outs</th><th>Stumpings</th><th>Misfields</th></tr>${m.fieldingReview.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.catches||"-")}</td><td>${esc(r.drops||"-")}</td><td>${esc(r.runouts||"-")}</td><td>${esc(r.stumpings||"-")}</td><td>${esc(r.misfields||"-")}</td></tr>`).join("")}</table>`:""}${m.fieldingRatings?`<b style="display:block;margin:10px 0 2px">Fielding Assessment · ${avgRatingObj(m.fieldingRatings).toFixed(1)}/10 avg</b>${metricRows(m.fieldingRatings)}`:""}<p style="margin-top:8px">${esc(m.notes||"—")}</p></div>
+ <h2>Fielding Review</h2><div class="card">${(m.taken||m.missed||m.runouts||m.misfields||m.stumpings||m.missedRO||m.missedSt)?`<p>Catches taken ${esc(m.taken||0)} · Dropped ${esc(m.missed||0)} · Run outs ${esc(fldConv(m.runouts,m.missedRO))} · Stumpings ${esc(fldConv(m.stumpings,m.missedSt))} · Misfields ${esc(m.misfields||0)}</p>`:""}${matchFieldingTableHtml(m)}${m.fieldingRatings?`<b style="display:block;margin:10px 0 2px">Fielding Assessment · ${avgRatingObj(m.fieldingRatings).toFixed(1)}/10 avg</b>${metricRows(m.fieldingRatings)}`:""}<p style="margin-top:8px">${esc(m.notes||"—")}</p></div>
  <h2>Team Review</h2><div class="card"><p><b>Rating:</b> ${esc(m.teamRating||"—")}/10</p><p>${esc(m.teamNotes||"—")}</p></div>
  <h2>Key Learnings &amp; Training Actions</h2>${matchActionsReportHtml(m)}`;
  _rptMast={k:"Match report"+(m.team?" · "+esc(m.team):""),t:`${esc(m.team||"Team")} vs ${esc(m.opp||"Opposition")}`};reportShell(`${esc(m.team||"Team")} vs ${esc(m.opp||"Opposition")}`,`${esc(matchDateStr(m))}${matchDayCount(m)>1?" ("+matchDayCount(m)+" days)":""} · Automatic Match Report`,body);
@@ -8034,14 +8151,14 @@ function bowlAvgText(rc,w){return w?(rc/w).toFixed(1):"—"}
 function ovToBalls(o){let t=String(o==null?"":o).trim();if(!t)return 0;let a=t.split(".");return(parseInt(a[0])||0)*6+(parseInt(a[1])||0)}
 function isOutText(d){d=String(d||"").trim();return !!d&&!/^(not out|retired hurt|absent hurt|did not bat)/i.test(d)}
 function matchStatsAgg(matches,onlyName){
- let P={},T={rc:0,ob:0,runs:0,wkts:0,taken:0,missed:0,runouts:0,misfields:0,fieldN:0,forRuns:0,againstRuns:0,wLost:0,wTaken:0,stump:0,hi:null,lo:null,rows:[],bfN:0,bfW:0,chN:0,chW:0,fB:0,fBR:0,aB:0,aBR:0,scoredN:0,decided:0,losses:0,draws:0,wins:0,hasBat:false,hasBowl:false};
- let g=n=>{let k=nameKey(n);return P[k]||(P[k]={name:String(n).trim(),mats:{},runs:0,balls:0,inns:0,outs:0,hs:0,hsNo:false,f50:0,f100:0,ob:0,rc:0,w:0,bw:-1,br:0,bowlInns:0,ct:0,dr:0,ro:0,st:0,mf:0,fldInns:0})};
+ let P={},T={rc:0,ob:0,runs:0,wkts:0,taken:0,missed:0,runouts:0,misfields:0,missedRO:0,missedSt:0,fieldN:0,forRuns:0,againstRuns:0,wLost:0,wTaken:0,stump:0,hi:null,lo:null,rows:[],bfN:0,bfW:0,chN:0,chW:0,fB:0,fBR:0,aB:0,aBR:0,scoredN:0,decided:0,losses:0,draws:0,wins:0,hasBat:false,hasBowl:false};
+ let g=n=>{let k=nameKey(n);return P[k]||(P[k]={name:String(n).trim(),mats:{},runs:0,balls:0,inns:0,outs:0,hs:0,hsNo:false,f50:0,f100:0,ob:0,rc:0,w:0,bw:-1,br:0,bowlInns:0,ct:0,dr:0,ro:0,st:0,mf:0,mro:0,mst:0,fldInns:0})};
  matches.forEach(m=>{
   (m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;if(onlyName&&!sameName(r.name,onlyName))return;let p=g(r.name),runs=+r.runs||0,out=isOutText(r.dismissal);p.mats[m.id]=1;p.inns++;p.runs+=runs;p.balls+=+r.balls||0;if(out)p.outs++;if(runs>p.hs||(runs===p.hs&&!out)){p.hs=runs;p.hsNo=!out}if(runs>=100)p.f100++;else if(runs>=50)p.f50++;T.runs+=runs;T.hasBat=true});
   (m.bowlingReview||[]).forEach(r=>{if(!r||!r.name)return;if(onlyName&&!sameName(r.name,onlyName))return;let p=g(r.name),w=+r.wickets||0,rc=+r.runs||0;p.mats[m.id]=1;p.bowlInns++;p.ob+=ovToBalls(r.overs);p.rc+=rc;p.w+=w;if(w>p.bw||(w===p.bw&&rc<p.br)){p.bw=w;p.br=rc}T.wkts+=w;T.rc+=rc;T.ob+=ovToBalls(r.overs);T.hasBowl=true});
-  (m.fieldingReview||[]).forEach(r=>{if(!r||!r.name)return;if(onlyName&&!sameName(r.name,onlyName))return;let p=g(r.name);p.mats[m.id]=1;p.fldInns++;p.ct+=+r.catches||0;p.dr+=+r.drops||0;p.ro+=+r.runouts||0;p.st+=+r.stumpings||0;p.mf+=+r.misfields||0});
+  (m.fieldingReview||[]).forEach(r=>{if(!r||!r.name)return;if(onlyName&&!sameName(r.name,onlyName))return;let p=g(r.name);p.mats[m.id]=1;p.fldInns++;p.ct+=+r.catches||0;p.dr+=+r.drops||0;p.ro+=+r.runouts||0;p.st+=+r.stumpings||0;p.mf+=+r.misfields||0;p.mro+=+r.missedRO||0;p.mst+=+r.missedSt||0});
   if(!onlyName){
-   if(m.taken||m.missed||m.runouts||m.misfields||m.stumpings){T.stump+=+m.stumpings||0;T.taken+=+m.taken||0;T.missed+=+m.missed||0;T.runouts+=+m.runouts||0;T.misfields+=+m.misfields||0;T.fieldN++}
+   if(m.taken||m.missed||m.runouts||m.misfields||m.stumpings||m.missedRO||m.missedSt){T.missedRO+=+m.missedRO||0;T.missedSt+=+m.missedSt||0;T.stump+=+m.stumpings||0;T.taken+=+m.taken||0;T.missed+=+m.missed||0;T.runouts+=+m.runouts||0;T.misfields+=+m.misfields||0;T.fieldN++}
    {let t=matchTotals(m);if(t){T.forRuns+=t.fr;T.againstRuns+=t.ar;T.wLost+=t.fw;T.wTaken+=t.aw;T.scoredN++;if(t.fb){T.fB+=t.fb;T.fBR+=t.fr}if(t.ab){T.aB+=t.ab;T.aBR+=t.ar}{let oi=(m.innings||[]).filter(i=>i.ours&&String(i.runs)!==""),hiR=oi.length?Math.max(...oi.map(i=>+i.runs||0)):t.fr,loR=oi.length?Math.min(...oi.map(i=>+i.runs||0)):t.fr;if(T.hi===null||hiR>T.hi)T.hi=hiR;if(T.lo===null||loR<T.lo)T.lo=loR}T.rows.push({date:m.date,opp:m.opp,oc:matchResultOutcome(m),t})}}
    {let bf=matchBattedFirst(m),oc=matchResultOutcome(m);if(bf!==null&&(oc==="Win"||oc==="Loss"||oc==="Draw")){if(bf){T.bfN++;if(oc==="Win")T.bfW++}else{T.chN++;if(oc==="Win")T.chW++}}}
    let oc=matchResultOutcome(m);if(oc==="Win"||oc==="Loss"||oc==="Draw"){T.decided++;if(oc==="Win")T.wins++;else if(oc==="Loss")T.losses++;else T.draws++}
@@ -8075,7 +8192,7 @@ function matchPerfCore(matches){
  if(bats.length)h+=`<div class="card"><b>Top run-scorers</b>${statRowsHtml(bats,p=>`${p.runs} runs · avg ${batAvgText(p)} · HS ${p.hs}${p.hsNo?"*":""}`,true)}</div>`;
  if(bowls.length)h+=`<div class="card" style="margin-top:12px"><b>Top wicket-takers</b>${statRowsHtml(bowls,p=>`${p.w} wkts · ${ballsToOv(p.ob)} ov, ${p.rc} runs · best ${p.bw}/${p.br} · econ ${econText(p)}`,true)}</div>`;
  if(flds.length)h+=`<div class="card" style="margin-top:12px"><b>Top fielders</b>${statRowsHtml(flds,p=>[p.ct?p.ct+(p.ct===1?" catch":" catches"):"",p.ro?p.ro+(p.ro===1?" run out":" run outs"):"",p.st?p.st+(p.st===1?" stumping":" stumpings"):""].filter(Boolean).join(" · "),true)}</div>`;
- if(T.fieldN){let cr=(T.taken+T.missed)?Math.round(T.taken/(T.taken+T.missed)*100)+"%":"—";h+=`<div class="card" style="margin-top:12px"><span class="muted">Fielding</span><div style="margin-top:4px">Catches taken ${T.taken} · Dropped ${T.missed} · Run outs ${T.runouts}${T.stump?" · Stumpings "+T.stump:""} · Misfields ${T.misfields}</div><div class="muted" style="margin-top:4px">Catch rate <b>${cr}</b> · ${(T.taken/T.fieldN).toFixed(1)} catches per match</div></div>`}
+ if(T.fieldN){let cr=(T.taken+T.missed)?Math.round(T.taken/(T.taken+T.missed)*100)+"%":"—";h+=`<div class="card" style="margin-top:12px"><span class="muted">Fielding</span><div style="margin-top:4px">Catches taken ${T.taken} · Dropped ${T.missed} · Run outs ${fldConv(T.runouts,T.missedRO)}${(T.stump||T.missedSt)?" · Stumpings "+fldConv(T.stump,T.missedSt):""} · Misfields ${T.misfields}</div><div class="muted" style="margin-top:4px">Catch rate <b>${cr}</b> · ${(T.taken/T.fieldN).toFixed(1)} catches per match</div></div>`}
  return h;
 }
 function playerPerfCardsHtml(roster,matches,sessions){
@@ -8087,7 +8204,7 @@ function playerPerfCardsHtml(roster,matches,sessions){
  rows.sort((x,y)=>y.played-x.played||((y.a?y.a.runs:0)-(x.a?x.a.runs:0))||((y.a?y.a.w:0)-(x.a?x.a.w:0)));
  let rowHtml=rows.map(({p,a,played})=>{
   let at=att.find(x=>x.p===p),bat=a&&a.inns,bow=a&&a.bowlInns;
-  let fld=(a&&a.fldInns&&(a.ct+a.dr+a.ro+a.st+a.mf>0))?[a.ct?a.ct+"c":"",a.dr?a.dr+"d":"",a.ro?a.ro+"ro":"",a.st?a.st+"st":"",a.mf?a.mf+"mf":""].filter(Boolean).join(" "):"–";
+  let fld=(a&&a.fldInns&&(a.ct+a.dr+a.ro+a.st+a.mf+a.mro+a.mst>0))?[a.ct?a.ct+"c":"",a.dr?a.dr+"d":"",a.ro?a.ro+"ro":"",a.mro?a.mro+"mro":"",a.st?a.st+"st":"",a.mst?a.mst+"mst":"",a.mf?a.mf+"mf":""].filter(Boolean).join(" "):"–";
   return `<tr><td><b>${esc(p.name)}</b>${p.role?`<div class="rptSm">${esc(p.role)}</div>`:""}</td><td class="n">${played}/${N}</td>`
    +(bat?`<td class="n">${a.inns}</td><td class="n">${a.runs}</td><td class="n">${a.hs}${a.hsNo?"*":""}</td><td class="n">${batAvgText(a)}</td><td class="n">${batSrText(a)}</td>`:`<td class="n" colspan="5" style="text-align:center">–</td>`)
    +(bow?`<td class="n">${a.w}</td><td class="n">${ballsToOv(a.ob)}</td><td class="n">${a.rc}</td><td class="n">${econText(a)}</td><td class="n">${a.bw}/${a.br}</td>`:`<td class="n" colspan="5" style="text-align:center">–</td>`)
@@ -8098,7 +8215,7 @@ function playerMatchStatsHtml(p,matches){
  let h="";
  if(s.inns)h+=`<h2>Batting Record</h2><div class="grid g4">${statCardHtml("Innings",s.inns)}${statCardHtml("Runs",s.runs)}${statCardHtml("Average",batAvgText(s))}${statCardHtml("Strike rate",batSrText(s))}</div><div class="card" style="margin-top:12px">Highest score ${s.hs}${s.hsNo?"*":""} · 50s ${s.f50} · 100s ${s.f100}</div>`;
  if(s.bowlInns)h+=`<h2>Bowling Record</h2><div class="grid g4">${statCardHtml("Matches",s.bowlInns)}${statCardHtml("Wickets",s.w)}${statCardHtml("Economy",econText(s))}${statCardHtml("Best",s.bw+"/"+s.br)}</div><div class="grid g3" style="margin-top:12px">${statCardHtml("Overs",ballsToOv(s.ob))}${statCardHtml("Runs conceded",s.rc)}${statCardHtml("Average",bowlAvgText(s.rc,s.w))}</div>`;
- if(s.fldInns){let cp=(s.ct+s.dr)?Math.round(s.ct/(s.ct+s.dr)*100)+"%":"—";h+=`<h2>Fielding Record</h2><div class="grid g4">${statCardHtml("Matches",s.fldInns)}${statCardHtml("Catches",s.ct)}${statCardHtml("Catch rate",cp)}${statCardHtml("Run outs",s.ro)}</div>`+((s.st||s.dr||s.mf)?`<div class="card" style="margin-top:12px">Dropped ${s.dr} · Stumpings ${s.st} · Misfields ${s.mf}</div>`:"")}
+ if(s.fldInns){let cp=(s.ct+s.dr)?Math.round(s.ct/(s.ct+s.dr)*100)+"%":"—";h+=`<h2>Fielding Record</h2><div class="grid g4">${statCardHtml("Matches",s.fldInns)}${statCardHtml("Catches",s.ct)}${statCardHtml("Catch rate",cp)}${statCardHtml("Run outs",s.ro)}</div>`+((s.st||s.dr||s.mf||s.mro||s.mst)?`<div class="card" style="margin-top:12px">Dropped ${s.dr} · Run outs ${fldConv(s.ro,s.mro)} · Stumpings ${fldConv(s.st,s.mst)} · Misfields ${s.mf}</div>`:"")}
  return h;
 }
 function matchHighlightHtml(m){
@@ -8110,7 +8227,7 @@ function matchHighlightHtml(m){
  else{let t=matchTotals(m);if(t)L.push(`<p>${totalsLine(m,t)}</p>`)}
  if(m.result)L.push(`<p><b>Result:</b> ${esc(m.result)}</p>`);
  if(top||bw)L.push(`<p>${top?`Top score: ${esc(top.name)} ${top.runs}${top.hsNo?"*":""}(${top.balls||0})`:""}${top&&bw?" · ":""}${bw?`Best bowling: ${esc(bw.name)} ${bw.w}/${bw.rc} (${ballsToOv(bw.ob)} ov)`:""}</p>`);
- if(m.taken||m.missed||m.runouts||m.misfields)L.push(`<p>Fielding: catches taken ${esc(m.taken||0)} · missed ${esc(m.missed||0)} · run outs ${esc(m.runouts||0)} · misfields ${esc(m.misfields||0)}</p>`);
+ if(m.taken||m.missed||m.runouts||m.misfields||m.missedRO||m.missedSt)L.push(`<p>Fielding: catches taken ${esc(m.taken||0)} · missed ${esc(m.missed||0)} · run outs ${esc(fldConv(m.runouts,m.missedRO))}${m.stumpings||m.missedSt?" · stumpings "+esc(fldConv(m.stumpings,m.missedSt)):""} · misfields ${esc(m.misfields||0)}</p>`);
  return L.join("");
 }
 // ===== Report insights layer: cover, takeaways, trends, training-to-results, next focus =====
@@ -8500,6 +8617,32 @@ function tourMatchStars(m){
  let miss=(+m.missed||0)||(m.fieldingReview||[]).reduce((a,r)=>a+(+r.drops||0),0);
  return L.join(" · ")+(miss>0?`<div class="muted">${miss} catch${miss===1?"":"es"} dropped</div>`:"");
 }
+function tourGames(matches,n,a){return matches.filter(m=>(m.playingXI||[]).some(x=>sameName(x,n))||(a&&a.mats[m.id])).length}
+function tourTbl(cols,body,tot){return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th${i?' class="n"':''}>${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
+function tourFieldingTableHtml(PL){
+ let R=PL.filter(p=>p.ct+p.st+p.ro+p.dr+p.mf+p.mro+p.mst>0).sort((a,b)=>(b.ct+b.st+b.ro)-(a.ct+a.st+a.ro)||b.ct-a.ct);
+ if(!R.length)return "";
+ let td=v=>`<td class="n">${v}</td>`,sum=k=>R.reduce((x,p)=>x+p[k],0),tot=`<tr class="tot"><td><b>Squad</b></td>${td(sum("ct"))}${td(sum("dr"))}${td(sum("ro"))}${td(sum("mro"))}${td(sum("st"))}${td(sum("mst"))}${td(sum("mf"))}</tr>`;
+ let body=R.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${td(p.ct)}${td(p.dr)}${td(p.ro)}${td(p.mro)}${td(p.st||"–")}${td(p.mst||"–")}${td(p.mf)}</tr>`).join("");
+ return `<div style="margin-top:12px">${tourTbl(["Player","Ct","Drop","RO","Missed RO","St","Missed St","Mf"],body,tot)}<div class="muted" style="font-size:12px;margin-top:4px">Catches ${fldConv(sum("ct"),sum("dr"))} · Run outs ${fldConv(sum("ro"),sum("mro"))}${sum("st")||sum("mst")?" · Stumpings "+fldConv(sum("st"),sum("mst")):""}</div></div>`}
+function tourStatsHtml(matches,names,PL){
+ let rows=names.map(n=>{let a=PL.find(x=>sameName(x.name,n));return {n,a,g:tourGames(matches,n,a)}});
+ let td=v=>`<td class="n">${v}</td>`,out="";
+ let B=rows.filter(r=>r.a&&r.a.inns).sort((x,y)=>y.a.runs-x.a.runs||(y.a.outs?y.a.runs/y.a.outs:9e9)-(x.a.outs?x.a.runs/x.a.outs:9e9));
+ if(B.length){
+  let inns=B.reduce((t,r)=>t+r.a.inns,0),outs=B.reduce((t,r)=>t+r.a.outs,0),runs=B.reduce((t,r)=>t+r.a.runs,0),balls=B.reduce((t,r)=>t+r.a.balls,0),h=B.reduce((t,r)=>r.a.hs>t.hs||(r.a.hs===t.hs&&r.a.hsNo)?{hs:r.a.hs,no:r.a.hsNo}:t,{hs:-1,no:false}),f=B.reduce((t,r)=>t+r.a.f50+r.a.f100,0);
+  let body=B.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.inns)}${td(a.inns-a.outs)}${td("<b>"+a.runs+"</b>")}${td(a.hs+(a.hsNo?"*":""))}${td(batAvgText(a))}${td(batSrText(a))}${td(a.f50+a.f100)}</tr>`}).join("");
+  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(inns)}${td(inns-outs)}${td(runs)}${td(h.hs+(h.no?"*":""))}${td(batAvgText({runs,outs,inns}))}${td(batSrText({runs,balls}))}${td(f)}</tr>`;
+  out+=`<h2>Player performance · Batting</h2>${tourTbl(["Player","M","Inn","NO","Runs","HS","Avg","SR","50s"],body,tot)}`}
+ let W=rows.filter(r=>r.a&&r.a.bowlInns).sort((x,y)=>y.a.w-x.a.w||(x.a.ob&&y.a.ob?x.a.rc/x.a.ob-y.a.rc/y.a.ob:0));
+ if(W.length){
+  let ob=W.reduce((t,r)=>t+r.a.ob,0),rc=W.reduce((t,r)=>t+r.a.rc,0),w=W.reduce((t,r)=>t+r.a.w,0),best=W.reduce((t,r)=>(r.a.bw>t.bw||(r.a.bw===t.bw&&r.a.br<t.br))?{bw:r.a.bw,br:r.a.br}:t,{bw:-1,br:0});
+  let avg=(x,y)=>y?(x/y).toFixed(1):"–";
+  let body=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(ballsToOv(a.ob))}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}</tr>`}).join("");
+  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(ballsToOv(ob))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}</tr>`;
+  out+=`<h2>Bowling</h2>${tourTbl(["Player","M","O","R","W","Best","Avg","Econ"],body,tot)}`}
+ if(out)out+=`<div class="muted" style="font-size:12px;margin-top:4px">Worked out from the batting, bowling and fielding entries in each match review.</div>`;
+ return out}
 function buildTournamentReport(forceId){
  let tid=forceId||document.getElementById("reportTournament").value;
  let t=db.tournaments.find(x=>x.id===tid);if(!t)return;
@@ -8553,12 +8696,12 @@ function buildTournamentReport(forceId){
  }
  let trends=boxes?`<h2>Team trends</h2><div class="csG2">${boxes}</div>`:"";
  /* fielding */
- let fTaken=T.taken,fMiss=T.missed,fRo=T.runouts,fMf=T.misfields;
- if(!T.fieldN){fTaken=PL.reduce((a,p)=>a+p.ct,0);fMiss=PL.reduce((a,p)=>a+p.dr,0);fRo=PL.reduce((a,p)=>a+p.ro,0);fMf=PL.reduce((a,p)=>a+p.mf,0)}
+ let fTaken=T.taken,fMiss=T.missed,fRo=T.runouts,fMf=T.misfields,fMro=T.missedRO,fSt=T.stump,fMst=T.missedSt;
+ if(!T.fieldN){fTaken=PL.reduce((a,p)=>a+p.ct,0);fMiss=PL.reduce((a,p)=>a+p.dr,0);fRo=PL.reduce((a,p)=>a+p.ro,0);fMf=PL.reduce((a,p)=>a+p.mf,0);fMro=PL.reduce((a,p)=>a+p.mro,0);fSt=PL.reduce((a,p)=>a+p.st,0);fMst=PL.reduce((a,p)=>a+p.mst,0)}
  let fHtml="";
- if(fTaken+fMiss+fRo+fMf>0){
+ if(fTaken+fMiss+fRo+fMf+fMro+fSt+fMst>0){
   let rate=(fTaken+fMiss)?Math.round(fTaken/(fTaken+fMiss)*100)+"%":"—",drops=matches.map(m=>({m,n:(+m.missed||0)||(m.fieldingReview||[]).reduce((a,r)=>a+(+r.drops||0),0)})).filter(x=>x.n>0);
-  fHtml=`<h2>Fielding</h2><div class="csG2"><div class="csBx"><div class="csBh"><span>Team fielding</span><span class="muted">${matches.length} match${matches.length===1?"":"es"}</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">Catches taken: ${fTaken} · missed: ${fMiss}<br>Catch rate: ${rate}<br>Run-outs: ${fRo} · Misfields: ${fMf}</div></div>${drops.length?`<div class="csBx"><div class="csBh"><span>Dropped catches</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${drops.map(x=>`vs ${esc(x.m.opp||"Opposition")}: ${x.n}`).join("<br>")}</div></div>`:""}</div>`;
+  fHtml=`<h2>Fielding</h2><div class="csG2"><div class="csBx"><div class="csBh"><span>Team fielding</span><span class="muted">${matches.length} match${matches.length===1?"":"es"}</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">Catches taken: ${fTaken} · missed: ${fMiss}<br>Catch rate: ${rate}<br>Run-outs: ${fldConv(fRo,fMro)}${(fSt||fMst)?"<br>Stumpings: "+fldConv(fSt,fMst):""}<br>Misfields: ${fMf}</div></div>${drops.length?`<div class="csBx"><div class="csBh"><span>Dropped catches</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${drops.map(x=>`vs ${esc(x.m.opp||"Opposition")}: ${x.n}`).join("<br>")}</div></div>`:""}</div>${tourFieldingTableHtml(PL)}`;
  }
  /* player table */
  let names=[];sqPl.forEach(p=>names.push(p.name));PL.forEach(p=>{if(!names.some(n=>sameName(n,p.name)))names.push(p.name)});
@@ -8572,7 +8715,7 @@ function buildTournamentReport(forceId){
   if(pl){let sk=playerSkillSeries(playerAssessments(pl)).sort((a,b)=>b.last-a.last);if(sk.length>=4&&sk[0].last>sk[sk.length-1].last)sw=`<span class="trG">${esc(sk[0].name)}</span> · <span class="trY">${esc(sk[sk.length-1].name)}</span>`}
   return {n,games,bat,bow,fld,sw:sw||`<span class="muted">Not enough data</span>`,sc:(ag?ag.runs+ag.w*20:0)};
  }).sort((a,b)=>b.sc-a.sc);
- let pHtml=rowsP.length?`<h2>Player performance</h2><div class="rptTW"><table class="rptT" style="min-width:0"><tr><th>Player</th><th>Games</th><th>Batting</th><th>Bowling</th><th>Fielding</th><th>Strongest · Needs work</th></tr>${rowsP.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td>${r.games||"—"}</td><td>${r.bat}</td><td>${r.bow}</td><td>${r.fld}</td><td>${r.sw}</td></tr>`).join("")}</table></div><div class="muted" style="font-size:12px;margin-top:4px">Strongest and Needs work come from each player's assessments.</div>`:"";
+ let pHtml=tourStatsHtml(matches,names,PL);
  /* learned */
  let top=ts?esc(ts.name):"",auto=[];
  if(dec)auto.push(`Won ${wins} of ${dec} match${dec===1?"":"es"}${t.stageReached?" and reached: "+t.stageReached:""}.`);
@@ -8590,7 +8733,7 @@ function buildTournamentReport(forceId){
  let notes=t.notes?`<h2>Notes</h2><div class="card"><p>${esc(t.notes)}</p></div>`:"";
  let squadOnly=(!rowsP.length&&sqPl.length)?`<h2>Squad</h2><div class="card"><p>${sqPl.map(p=>esc(p.name)).join(", ")}</p></div>`:"";
  reportShell(`Tournament Report — ${esc(t.name)}`,`${(t.startDate||t.endDate)?esc(fmtDate(t.startDate)||"?")+" → "+esc(fmtDate(t.endDate)||"?")+" · ":""}${matches.length} match${matches.length!==1?"es":""}`,
-  `${head}${awHtml}${logHtml}${trends}${fHtml}${pHtml}${dHtml}${pathHtml}${lHtml}${notes}${selectionNotesHtml(t)}${squadOnly}`);
+  `${head}${awHtml}${logHtml}${trends}${pHtml}${fHtml}${dHtml}${pathHtml}${lHtml}${notes}${selectionNotesHtml(t)}${squadOnly}`);
 }
 function seasonAnalyticsReport(){
  if(!db.seasons.length){alert("Add a season first (Teams & Seasons).");return}
@@ -9678,7 +9821,7 @@ function exportExcel(){
     bowlingAssessmentNotes:m.bowlingAssessmentNotes||'',
     fieldingRating:m.rating,
     fieldingAssessmentDetail:Object.entries(m.fieldingRatings||{}).map(([k,v])=>`${k}:${v}`).join('; '),
-    taken:m.taken,missed:m.missed,runouts:m.runouts,misfields:m.misfields,
+    taken:m.taken,missed:m.missed,runouts:m.runouts,misfields:m.misfields,missedRunouts:m.missedRO,missedStumpings:m.missedSt,
     notes:m.notes,actions:m.actions,actionItems:matchActionItems(m).map(a=>(a.done?"[x] ":"[ ] ")+a.text+(a.tag?" ("+a.tag+")":"")+(a.owner&&a.owner!=="Team"?" - "+a.owner:"")+(a.due?" - due "+a.due:"")).join("; ")
   })),
   Drills:db.drills.map(d=>({
