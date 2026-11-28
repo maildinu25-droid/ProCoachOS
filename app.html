@@ -476,7 +476,7 @@ h3{font-family:'Sora',sans-serif;font-size:16px;font-weight:700;line-height:1.3}
 .rptT th{font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);text-align:left;padding:3px 4px;border-bottom:2px solid var(--line);font-weight:800}
 .rptT th.n,.rptT td.n{text-align:right;font-variant-numeric:tabular-nums}.rptT th.gh{text-align:center;border-bottom:1px solid var(--line)}
 .rptT td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}.rptT tr{break-inside:avoid;page-break-inside:avoid}
-.rptSm{font-size:10px;color:var(--muted);font-weight:400}.rptLg{font-size:11px;color:var(--muted);margin:4px 0 0}.rptT th.rd,.rptT td.rd{color:#d32f2f}.rptT td.rd{background:rgba(211,47,47,.08)}.rptKey{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.7;break-inside:avoid}.rptKey .kt{font-size:9.5px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;color:var(--muted)}.rptKey .kg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.rptKey b{display:inline-block;min-width:34px}.rptKey .rd b,.rptKey .rd{color:#d32f2f}.rptKey .rd span{color:var(--text,inherit)}
+.rptSm{font-size:10px;color:var(--muted);font-weight:400}.rptLg{font-size:11px;color:var(--muted);margin:4px 0 0}.ttl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ttl .t{background:var(--surface2);border-radius:10px;padding:9px 10px;border-left:3px solid var(--g);break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ttl .t.a{border-left-color:var(--blue)}.ttl b{display:block;font-size:19px}.ttl span{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}.ttl em{display:block;font-size:10.5px;color:var(--muted);font-style:normal;margin-top:2px}.rptT th.rd,.rptT td.rd{color:#d32f2f}.rptT td.rd{background:rgba(211,47,47,.08)}.rptKey{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.7;break-inside:avoid}.rptKey .kt{font-size:9.5px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;color:var(--muted)}.rptKey .kg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.rptKey b{display:inline-block;min-width:34px}.rptKey .rd b,.rptKey .rd{color:#d32f2f}.rptKey .rd span{color:var(--text,inherit)}
 @media print,screen and (min-width:720px){.rptCols{column-count:2;column-gap:14px}.rptCols>*{break-inside:avoid;page-break-inside:avoid}}
 @media print{
 .report .rptT tr.tot td{background:#eef1f5!important;color:#12201a!important;border-color:#334!important}.report .rptT{font-size:8.5pt;min-width:0}.report .rptT th{font-size:7pt;color:#556!important;border-color:#d9e4df!important}.report .rptT td{border-color:#e3ece8!important;color:#111}.report .rptSm,.report .rptLg{font-size:7pt;color:#667!important}
@@ -8629,9 +8629,58 @@ function tourFieldingTableHtml(PL){
  let td=v=>`<td class="n">${v}</td>`,rtd=v=>`<td class="n rd">${v}</td>`,sum=k=>R.reduce((x,p)=>x+p[k],0),tot=`<tr class="tot"><td><b>Squad</b></td>${td(sum("ct"))}${rtd(sum("dr"))}${td(sum("ro"))}${rtd(sum("mro"))}${td(sum("st"))}${rtd(sum("mst"))}${td(sum("mf"))}</tr>`;
  let body=R.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${td(p.ct)}${rtd(p.dr)}${td(p.ro)}${rtd(p.mro)}${td(p.st||"–")}${rtd(p.mst||"–")}${td(p.mf)}</tr>`).join("");
  return `<div style="margin-top:12px">${fldTbl(["Player","CT","CDR","RO","MRO","ST","MST","MF"],body,tot)}<div class="muted" style="font-size:12px;margin-top:4px">Catches ${fldConv(sum("ct"),sum("dr"))} · Run outs ${fldConv(sum("ro"),sum("mro"))}${sum("st")||sum("mst")?" · Stumpings "+fldConv(sum("st"),sum("mst")):""}</div>${fldKeyHtml()}</div>`}
-function tourStatsHtml(matches,names,PL){
+function tourInnings(m){
+ let has=v=>v!==undefined&&v!==null&&String(v).trim()!=="",o=[];
+ if(m.innings&&m.innings.length){m.innings.forEach((i,k)=>{if(has(i.runs))o.push({k,ours:!!i.ours,r:+i.runs||0,w:has(i.wkts)?+i.wkts:null,b:ovToBalls(i.overs),dec:!!i.declared})});return {multi:true,list:o}}
+ if(m.scorerInnings&&m.scorerInnings.length){m.scorerInnings.forEach((i,k)=>{if(has(i.runs))o.push({k,ours:i.team===m.team,r:+i.runs||0,w:has(i.wkts)?+i.wkts:null,b:ovToBalls(i.overs),dec:false})});return {multi:false,list:o}}
+ if(has(m.ourRuns))o.push({k:0,ours:true,r:+m.ourRuns||0,w:has(m.ourWkts)?+m.ourWkts:null,b:ovToBalls(m.ourOvers),dec:false});
+ if(has(m.oppRuns))o.push({k:1,ours:false,r:+m.oppRuns||0,w:has(m.oppWkts)?+m.oppWkts:null,b:ovToBalls(m.oppOvers),dec:false});
+ return {multi:false,list:o}}
+function tourSetBars(id){let t=db.tournaments.find(x=>x.id===id);if(!t)return;
+ let a=prompt("Score bar for one-day matches (big score)",t.barOne||150);if(a===null)return;
+ let b=prompt("Score bar for multi-day matches (big score)",t.barMulti||300);if(b===null)return;
+ let x=parseInt(a),y=parseInt(b);if(x>0)t.barOne=x;if(y>0)t.barMulti=y;save();buildTournamentReport(id)}
+function tourTeamHtml(matches,t){
+ let F={m:new Set(),n:0,b:0,r:0,w:0,all:0},A={m:new Set(),n:0,b:0,r:0,w:0,all:0};
+ let one={hi:null,lo:null,cHi:null,cLo:null,big:0,held:0,nF:0,nA:0},mul={hi:null,lo:null,big:0,lead:0,leadN:0,dec:0,twice:0,mN:0,nF:0,nA:0},all={hi:null,cLo:null};
+ let barOne=(t&&t.barOne)||150,barMulti=(t&&t.barMulti)||300;
+ let best=(cur,v,opp,hiWins)=>cur===null||(hiWins?v>cur.v:v<cur.v)?{v,opp}:cur;
+ matches.forEach(m=>{let X=tourInnings(m);if(!X.list.length)return;let opp=m.opp||"Opposition";
+  let our=X.list.filter(i=>i.ours),op=X.list.filter(i=>!i.ours);
+  our.forEach(i=>{F.m.add(m.id);F.n++;F.b+=i.b;F.r+=i.r;F.w+=i.w||0;if(i.w!==null&&i.w>=10&&!i.dec)F.all++;all.hi=best(all.hi,i.r,opp,true)});
+  op.forEach(i=>{A.m.add(m.id);A.n++;A.b+=i.b;A.r+=i.r;A.w+=i.w||0;if(i.w!==null&&i.w>=10)A.all++;all.cLo=best(all.cLo,i.r,opp,false)});
+  let G=X.multi?mul:one;G.nF+=our.length;G.nA+=op.length;
+  if(X.multi){mul.mN++;our.forEach(i=>{if(i.r>=barMulti)mul.big++;if(i.dec)mul.dec++});
+   if(op.filter(i=>i.w!==null&&i.w>=10).length>=2)mul.twice++;
+   if(our.length&&op.length){mul.leadN++;if(our[0].r>op[0].r)mul.lead++}}
+  else{our.forEach(i=>{if(i.r>=barOne)one.big++;one.lo=best(one.lo,i.r,opp,false)});op.forEach(i=>{if(i.r<barOne*0.8)one.held++;one.cHi=best(one.cHi,i.r,opp,true)})}
+ });
+ if(!F.n&&!A.n)return "";
+ let td=v=>`<td class="n">${v}</td>`,rr=(r,b)=>b?(r*6/b).toFixed(1):"—",avg=(r,w)=>w?(r/w).toFixed(1):"—";
+ let tb=`<div class="rptTW"><table class="rptT" style="min-width:0"><tr><th></th><th class="n">M</th><th class="n">Inn</th><th class="n">Overs</th><th class="n">Runs</th><th class="n">Wkts</th><th class="n">RR</th><th class="n">Avg</th></tr>
+ <tr><td><b>For</b> <span class="rptSm">our batting</span></td>${td(F.m.size)}${td(F.n)}${td(F.b?ballsToOv(F.b):"—")}${td("<b>"+F.r+"</b>")}${td(F.w+" lost")}${td(rr(F.r,F.b))}${td(avg(F.r,F.w))}</tr>
+ <tr><td><b>Against</b> <span class="rptSm">our bowling</span></td>${td(A.m.size)}${td(A.n)}${td(A.b?ballsToOv(A.b):"—")}${td("<b>"+A.r+"</b>")}${td(A.w+" taken")}${td(rr(A.r,A.b))}${td(avg(A.r,A.w))}</tr></table></div>`;
+ let T=(v,l,sub,a)=>`<div class="t${a?" a":""}"><b>${v}</b><span>${l}</span><em>${sub}</em></div>`,tiles=[];
+ let vs=x=>x?"vs "+esc(x.opp):"";
+ if(F.n)tiles.push(T(F.all,"We were all out","of "+F.n+" innings"));
+ if(A.n)tiles.push(T(A.all,"Opposition all out","of "+A.n+" innings",1));
+ if(all.hi)tiles.push(T(all.hi.v,"Highest total",vs(all.hi)));
+ if(all.cLo)tiles.push(T(all.cLo.v,"Lowest conceded",vs(all.cLo),1));
+ if(one.nF||one.nA){
+  if(one.lo)tiles.push(T(one.lo.v,"Lowest total (one-day)",vs(one.lo)));
+  if(one.cHi)tiles.push(T(one.cHi.v,"Highest conceded (one-day)",vs(one.cHi),1));
+  if(one.nF)tiles.push(T(one.big,"Scores over "+barOne,"of "+one.nF+" innings"));
+  if(one.nA)tiles.push(T(one.held,"Opp. held under "+Math.round(barOne*0.8),"of "+one.nA+" innings",1))}
+ if(mul.mN){
+  tiles.push(T(mul.big,"Scores of "+barMulti+"+","of "+mul.nF+" innings"));
+  if(mul.leadN)tiles.push(T(mul.lead,"First-innings leads","of "+mul.leadN+" match"+(mul.leadN===1?"":"es"),1));
+  tiles.push(T(mul.dec,"Declarations","by us"));
+  tiles.push(T(mul.twice,"Opp. bowled out twice","all 20 wickets",1))}
+ let note=(one.nF||one.nA)&&mul.mN?"One-day and multi-day matches are counted in the table together. The tiles marked one-day or with a score bar count only that format.":"";
+ return `<h2>Team performance · Overall</h2>${tb}<div class="ttl">${tiles.join("")}</div><div class="rptLg" style="margin-top:8px">RR = runs per over. Avg = runs per wicket. Overs = overs faced (For) and bowled (Against). Only matches with scores entered count.${note?" "+note:""} <a href="#" class="noPrint" onclick="tourSetBars('${t?t.id:""}');return false">Change score bars (${barOne} / ${barMulti})</a></div>`}
+function tourStatsHtml(matches,names,PL,tour){
  let rows=names.map(n=>{let a=PL.find(x=>sameName(x.name,n));return {n,a,g:tourGames(matches,n,a)}});
- let td=v=>`<td class="n">${v}</td>`,out="";
+ let td=v=>`<td class="n">${v}</td>`,out=tourTeamHtml(matches,tour);
  let B=rows.filter(r=>r.a&&r.a.inns).sort((x,y)=>y.a.runs-x.a.runs||(y.a.outs?y.a.runs/y.a.outs:9e9)-(x.a.outs?x.a.runs/x.a.outs:9e9));
  if(B.length){
   let inns=B.reduce((t,r)=>Math.max(t,r.a.inns),0),noSum=B.reduce((t,r)=>t+r.a.inns-r.a.outs,0),outs=B.reduce((t,r)=>t+r.a.outs,0),runs=B.reduce((t,r)=>t+r.a.runs,0),balls=B.reduce((t,r)=>t+r.a.balls,0),h=B.reduce((t,r)=>r.a.hs>t.hs||(r.a.hs===t.hs&&r.a.hsNo)?{hs:r.a.hs,no:r.a.hsNo}:t,{hs:-1,no:false}),f=B.reduce((t,r)=>t+r.a.f50,0),f1=B.reduce((t,r)=>t+r.a.f100,0);
@@ -8719,7 +8768,7 @@ function buildTournamentReport(forceId){
   if(pl){let sk=playerSkillSeries(playerAssessments(pl)).sort((a,b)=>b.last-a.last);if(sk.length>=4&&sk[0].last>sk[sk.length-1].last)sw=`<span class="trG">${esc(sk[0].name)}</span> · <span class="trY">${esc(sk[sk.length-1].name)}</span>`}
   return {n,games,bat,bow,fld,sw:sw||`<span class="muted">Not enough data</span>`,sc:(ag?ag.runs+ag.w*20:0)};
  }).sort((a,b)=>b.sc-a.sc);
- let pHtml=tourStatsHtml(matches,names,PL);
+ let pHtml=tourStatsHtml(matches,names,PL,t);
  /* learned */
  let top=ts?esc(ts.name):"",auto=[];
  if(dec)auto.push(`Won ${wins} of ${dec} match${dec===1?"":"es"}${t.stageReached?" and reached: "+t.stageReached:""}.`);
