@@ -8723,11 +8723,11 @@ function buildTournamentReport(forceId){
  /* team trends */
  let boxes="";
  if(matches.length){
-  let avgR=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null,bfR=[],chR=[];
-  matches.forEach(m=>{let tt=matchTotals(m),b=matchBattedFirst(m);if(!tt||b===null)return;(b?bfR:chR).push(tt.fr)});
+  let avgR=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null,bfR=[],chR=[],bfM=0,chM=0,anyMulti=false;
+  matches.forEach(m=>{let tt=matchTotals(m),b=matchBattedFirst(m);if(!tt||b===null)return;let X=tourInnings(m),oi=X.list.filter(i=>i.ours).map(i=>i.r);if(X.multi)anyMulti=true;if(!oi.length)oi=[tt.fr];(b?bfR:chR).push(...oi);b?bfM++:chM++});
   let bl=[];
-  if(bfR.length)bl.push(`Batting first: ${bfR.length} match${bfR.length===1?"":"es"}, avg ${avgR(bfR)}${T.bfN?` · won ${T.bfW}`:""}`);
-  if(chR.length)bl.push(`Chasing: ${chR.length} match${chR.length===1?"":"es"}, avg ${avgR(chR)}${T.chN?` · won ${T.chW}`:""}`);
+  if(bfR.length)bl.push(`Batting first: ${bfM} match${bfM===1?"":"es"}, avg ${avgR(bfR)}${anyMulti?" an innings":""}${T.bfN?` · won ${T.bfW}`:""}`);
+  if(chR.length)bl.push(`Chasing: ${chM} match${chM===1?"":"es"}, avg ${avgR(chR)}${anyMulti?" an innings":""}${T.chN?` · won ${T.chW}`:""}`);
   if(T.hi!==null)bl.push(`Highest total ${T.hi} · lowest ${T.lo}`);
   if(T.hasBat){let ro=PL.reduce((x,q)=>x+q.runs,0),ou=PL.reduce((x,q)=>x+q.outs,0),ba=PL.reduce((x,q)=>x+q.balls,0),f5=PL.reduce((x,q)=>x+q.f50,0),f1=PL.reduce((x,q)=>x+q.f100,0);
    bl.push(`Batting average ${ou?(ro/ou).toFixed(1):"n/o"}${ba?` · strike rate ${(ro*100/ba).toFixed(0)}`:""}`);
