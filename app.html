@@ -8662,8 +8662,8 @@ function tourTeamHtml(matches,t){
  let pair=(l1,l2,f,sub1,sub2)=>{tiles.push(T(f(0),l1,sub1(0)),T(f(1),l2,sub2(1),1))};
  let strip=(l,sub,a,b)=>tiles.push(`<div class="t strip"><div><span>${l}</span><em>${sub}</em></div><div class="v"><b class="g">${a}</b><i> / </i><b class="b">${b}</b></div></div>`);
  if(F.n&&A.n){
-  pair("Our highest total","Opp. highest total",k=>sc(S.hi[k]),k=>vs(S.hi[k]),k=>vs(S.hi[k]));
-  pair("Our lowest total","Opp. lowest total",k=>sc(S.lo[k]),k=>vs(S.lo[k]),k=>vs(S.lo[k]));
+  strip("Highest total",vs(S.hi[0])+" / "+vs(S.hi[1]),sc(S.hi[0]),sc(S.hi[1]));
+  strip("Lowest total",vs(S.lo[0])+" / "+vs(S.lo[1]),sc(S.lo[0]),sc(S.lo[1]));
   if(S.oneN&&S.one[1]+S.one[3])strip("Scores over "+barOne,"innings of "+S.one[1]+" / "+S.one[3],S.one[0],S.one[2]);
   if(S.multiN)strip("Scores of "+barMulti+"+","innings of "+S.mul[1]+" / "+S.mul[3],S.mul[0],S.mul[2]);
   if(S.multiN)strip("Declarations","innings of "+S.mul[1]+" / "+S.mul[3],S.dec[0],S.dec[1]);
@@ -8726,12 +8726,9 @@ function buildTournamentReport(forceId){
   let avgR=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null,bfR=[],chR=[],bfM=0,chM=0,anyMulti=false;
   matches.forEach(m=>{let tt=matchTotals(m),b=matchBattedFirst(m);if(!tt||b===null)return;let X=tourInnings(m),oi=X.list.filter(i=>i.ours).map(i=>i.r);if(X.multi)anyMulti=true;if(!oi.length)oi=[tt.fr];(b?bfR:chR).push(...oi);b?bfM++:chM++});
   let bl=[];
-  let rows=[],trRow=(l,sub,v)=>rows.push(`<div class="trRow"><div><span>${l}</span><em>${sub}</em></div><div class="v">${v}</div></div>`);
-  if(bfR.length)trRow("Batting first",`${bfM} match${bfM===1?"":"es"}${T.bfN?` · won ${T.bfW}`:""}`,`<b class="g">avg ${avgR(bfR)}</b>${anyMulti?` <small>an innings</small>`:""}`);
-  if(chR.length)trRow("Chasing",`${chM} match${chM===1?"":"es"}${T.chN?` · won ${T.chW}`:""}`,`<b class="g">avg ${avgR(chR)}</b>${anyMulti?` <small>an innings</small>`:""}`);
-  {let hl={hi:[null,null],lo:[null,null]};matches.forEach(m=>{tourInnings(m).list.forEach(i=>{let k=i.ours?0:1,o=m.opp||"Opposition";if(!hl.hi[k]||i.r>hl.hi[k].i.r)hl.hi[k]={i,opp:o};if(!hl.lo[k]||i.r<hl.lo[k].i.r)hl.lo[k]={i,opp:o}})});
-   let sc=x=>x?`${x.i.r}${x.i.w===null?"":"/"+x.i.w}${x.i.dec?"d":""}`:"—",vs=x=>x?"vs "+esc(x.opp):"—";
-   [["Highest total","hi"],["Lowest total","lo"]].forEach(([l,k])=>{let a=hl[k][0],b=hl[k][1];if(a||b)trRow(l,vs(a)+" / "+vs(b),`<b class="g">${sc(a)}</b><i>/</i><b class="b">${sc(b)}</b>`)})}
+  if(bfR.length)bl.push(`Batting first: ${bfM} match${bfM===1?"":"es"}, avg ${avgR(bfR)}${anyMulti?" an innings":""}${T.bfN?` · won ${T.bfW}`:""}`);
+  if(chR.length)bl.push(`Chasing: ${chM} match${chM===1?"":"es"}, avg ${avgR(chR)}${anyMulti?" an innings":""}${T.chN?` · won ${T.chW}`:""}`);
+  if(T.hi!==null)bl.push(`Highest total ${T.hi} · lowest ${T.lo}`);
   if(T.hasBat){let ro=PL.reduce((x,q)=>x+q.runs,0),ou=PL.reduce((x,q)=>x+q.outs,0),ba=PL.reduce((x,q)=>x+q.balls,0),f5=PL.reduce((x,q)=>x+q.f50,0),f1=PL.reduce((x,q)=>x+q.f100,0);
    bl.push(`Batting average ${ou?(ro/ou).toFixed(1):"n/o"}${ba?` · strike rate ${(ro*100/ba).toFixed(0)}`:""}`);
    if(f5||f1)bl.push(`${f5} fifties${f1?` · ${f1} hundreds`:""}`);
@@ -8739,8 +8736,8 @@ function buildTournamentReport(forceId){
   if(T.scoredN&&!bfR.length&&!chR.length)bl.push(`<span class="muted">Set "Batted first / second" on each match to see first-innings vs chasing.</span>`);
   let bw=[];
   if(T.hasBowl){bw.push(`Wickets: ${T.wkts}`);let bb=PL.filter(p=>p.bw>=0&&p.bowlInns).sort((a,b)=>b.bw-a.bw||a.br-b.br)[0];if(bb&&bb.bw>0)bw.push(`Best figures: ${esc(bb.name)} ${bb.bw}/${bb.br}`)}
-  let bx=(ttl,sub,L,R)=>L.length||(R&&R.length)?`<div class="csBx"><div class="csBh"><span>${ttl}</span><span class="muted">${sub}</span></div>${R&&R.length?`<div class="trKey"><span><b class="g"></b>Us</span><span><b class="b"></b>Opposition</span></div><div style="padding:0 12px">${R.join("")}</div>`:""}<div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${L.join("<br>")}</div></div>`:"";
-  boxes=bx("Batting",T.scoredN?`${Math.round(T.forRuns/T.scoredN)} a match`:(T.hasBat?`${Math.round(PL.reduce((x,q)=>x+q.runs,0)/matches.length)} a match`:""),bl,rows)+bx("Bowling",T.hasBowl&&T.ob?`econ ${(T.rc*6/T.ob).toFixed(2)}`:"",bw);
+  let bx=(ttl,sub,L)=>L.length?`<div class="csBx"><div class="csBh"><span>${ttl}</span><span class="muted">${sub}</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${L.join("<br>")}</div></div>`:"";
+  boxes=bx("Batting",T.scoredN?`${Math.round(T.forRuns/T.scoredN)} a match`:(T.hasBat?`${Math.round(PL.reduce((x,q)=>x+q.runs,0)/matches.length)} a match`:""),bl)+bx("Bowling",T.hasBowl&&T.ob?`econ ${(T.rc*6/T.ob).toFixed(2)}`:"",bw);
  }
  let trends=boxes?`<h2>Team trends</h2><div class="csG2">${boxes}</div>`:"";
  /* fielding */
