@@ -165,7 +165,7 @@ input[type=range]{accent-color:var(--g);width:100%;height:6px;padding:0;backgrou
 @media(max-width:700px){.homeRow,.todayGrid{grid-template-columns:1fr}.homeHeader,.homeSection{padding-left:16px;padding-right:16px}}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{position:fixed;z-index:40;left:-260px;top:calc(68px + env(safe-area-inset-top));bottom:0;width:250px;transition:.2s;box-shadow:var(--shadow);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}aside .nav{padding-bottom:140px}aside.open{left:0}.sideOverlay{display:none;position:fixed;inset:calc(68px + env(safe-area-inset-top)) 0 0 0;background:rgba(0,0,0,.5);z-index:39}.sideOverlay.open{display:block}.g4,.g3{grid-template-columns:repeat(2,1fr)}main{padding:17px;padding-bottom:max(160px,calc(120px + env(safe-area-inset-bottom)))}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}}
 @media(max-width:520px){.g4,.g3,.g2{grid-template-columns:1fr}.hero h1{font-size:var(--fs-7)}.card{padding:16px}.brand small{display:none}.brand{font-size:18px}#profileBadge{max-width:110px}}
-@page{size:A4 portrait;margin:10mm}.anC{font-size:var(--fs-3);margin-top:4px!important}@media print{.report .card,.report p{font-size:var(--fs-3)}h2{break-after:avoid;page-break-after:avoid}.card,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptT tr{break-inside:avoid;page-break-inside:avoid}.rptT thead{display:table-header-group}}
+@page{size:A4 portrait;margin:10mm}.anC{font-size:var(--fs-3);margin-top:4px!important}.onlyPrt{display:none}.rptC{table-layout:fixed;min-width:0!important;width:100%}.rptC th,.rptC td{box-sizing:border-box;padding:7px 2px;font-size:12.5px}.rptC th{font-size:9.5px;padding:5px 2px}.rptC th:first-child,.rptC td:first-child{padding-left:2px;line-height:1.15;overflow-wrap:anywhere}.rptT td.z,.rptT td.rd.z{color:#b6c1bc!important}.rptTW.onlyScr{overflow-x:hidden}.rptT th.gh{border-bottom:1px solid var(--line)}@media(max-width:480px){.rptT.rptF th,.rptT.rptF td{padding-left:2px;padding-right:2px}.rptT.rptF td:first-child{line-height:1.15;overflow-wrap:anywhere}}@media print{.onlyScr{display:none!important}.onlyPrt{display:block!important}.report .card,.report p{font-size:var(--fs-3)}h2{break-after:avoid;page-break-after:avoid}.card,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptT tr{break-inside:avoid;page-break-inside:avoid}.rptT thead{display:table-header-group}}
 .msdBtn{width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--card2,#0f1b2a);color:inherit;border:1px solid var(--line,#26364a);border-radius:12px;padding:12px 14px;font:inherit;cursor:pointer;text-align:left}
 .msdPanel{margin-top:6px;border:1px solid var(--line,#26364a);border-radius:12px;background:var(--card,#0b1623);max-height:min(65vh,460px);overflow:auto;padding:6px 10px}
 .msdTop{padding:6px 0 4px;min-width:0;max-width:100%}.msd,.msdPanel{min-width:0;max-width:100%}.msdPanel{overflow-x:hidden}.msdSearch{width:100%;margin-bottom:6px}.msdTabs{display:flex;gap:6px;flex-wrap:wrap}.msdTabs button{background:none;border:1px solid var(--line,#26364a);color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:var(--fs-2);cursor:pointer}.msdTabs button.on{background:var(--g,#10b981);border-color:var(--g,#10b981);color:#fff}.msdRecent{max-width:100%;margin-top:6px;display:flex;flex-wrap:nowrap;gap:4px;align-items:center;overflow-x:auto;white-space:nowrap;padding-bottom:2px}.msdRecent .tag{flex:none}details.msdGroup>summary{cursor:pointer}.msdGc{font-weight:400;text-transform:none;letter-spacing:0}
@@ -8624,14 +8624,15 @@ function tourMatchStars(m){
  return L.join(" · ")+(miss>0?`<div class="muted">${miss} catch${miss===1?"":"es"} dropped</div>`:"");
 }
 function tourGames(matches,n,a){return matches.filter(m=>(m.playingXI||[]).some(x=>sameName(x,n))||(a&&a.mats[m.id])).length}
+function tourCTbl(cols,W,body,tot){return `<div class="rptTW onlyScr"><table class="rptT rptC"><tr>${cols.map((c,i)=>`<th${i?' class="n"':''} style="width:${W[i]}px">${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
 function tourTbl(cols,body,tot){return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th${i?' class="n"':''}>${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
 function fldKeyHtml(){return `<div class="rptKey"><div class="kt">Fielding key</div><div class="kg"><div><b>CT</b> Catches taken</div><div class="rd"><b>CDR</b> <span>Catches dropped</span></div><div><b>RO</b> Run outs effected</div><div class="rd"><b>MRO</b> <span>Missed run outs</span></div><div><b>ST</b> Stumpings effected</div><div class="rd"><b>MST</b> <span>Missed stumpings</span></div><div><b>MF</b> Misfields</div><div class="rd" style="font-weight:400"><span>Red = chances missed</span></div></div></div>`}
-function fldTbl(cols,body,tot){return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th class="${i?"n":""}${["CDR","MRO","MST"].includes(c)?" rd":""}">${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
+function fldTbl(cols,body,tot){let grp=cols.join()==="Player,CT,CDR,RO,MRO,ST,MST,MF"?`<tr><th></th><th class="gh" colspan="2">Catches</th><th class="gh" colspan="2">Run-outs</th><th class="gh" colspan="2">Stumpings</th><th></th></tr>`:"";return `<div class="rptTW"><table class="rptT rptF" style="min-width:0">${grp}<tr>${cols.map((c,i)=>`<th class="${i?"n":""}${["CDR","MRO","MST"].includes(c)?" rd":""}">${c}</th>`).join("")}</tr>${body}${tot}</table></div>`}
 function tourFieldingTableHtml(PL){
  let R=PL.filter(p=>p.ct+p.st+p.ro+p.dr+p.mf+p.mro+p.mst>0).sort((a,b)=>(b.ct+b.st+b.ro)-(a.ct+a.st+a.ro)||b.ct-a.ct);
  if(!R.length)return "";
- let td=v=>`<td class="n">${v}</td>`,rtd=v=>`<td class="n rd">${v}</td>`,sum=k=>R.reduce((x,p)=>x+p[k],0),tot=`<tr class="tot"><td><b>Squad</b></td>${td(sum("ct"))}${rtd(sum("dr"))}${td(sum("ro"))}${rtd(sum("mro"))}${td(sum("st"))}${rtd(sum("mst"))}${td(sum("mf"))}</tr>`;
- let body=R.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${td(p.ct)}${rtd(p.dr)}${td(p.ro)}${rtd(p.mro)}${td(p.st||"–")}${rtd(p.mst||"–")}${td(p.mf)}</tr>`).join("");
+ let td=v=>(v===0||v==="0"||v==="–")?`<td class="n z">–</td>`:`<td class="n">${v}</td>`,rtd=v=>(v===0||v==="0"||v==="–")?`<td class="n rd z">–</td>`:`<td class="n rd">${v}</td>`,sum=k=>R.reduce((x,p)=>x+p[k],0),tot=`<tr class="tot"><td><b>Squad</b></td>${td(sum("ct"))}${rtd(sum("dr"))}${td(sum("ro"))}${rtd(sum("mro"))}${td(sum("st"))}${rtd(sum("mst"))}${td(sum("mf"))}</tr>`;
+ let body=R.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${td(p.ct)}${rtd(p.dr)}${td(p.ro)}${rtd(p.mro)}${td(p.st)}${rtd(p.mst)}${td(p.mf)}</tr>`).join("");
  return `<div style="margin-top:12px">${fldTbl(["Player","CT","CDR","RO","MRO","ST","MST","MF"],body,tot)}<div class="muted" style="font-size:12px;margin-top:4px">Catches ${fldConv(sum("ct"),sum("dr"))} · Run outs ${fldConv(sum("ro"),sum("mro"))}${sum("st")||sum("mst")?" · Stumpings "+fldConv(sum("st"),sum("mst")):""}</div>${fldKeyHtml()}</div>`}
 function tourInnings(m){
  let has=v=>v!==undefined&&v!==null&&String(v).trim()!=="",o=[];
@@ -8682,14 +8683,16 @@ function tourStatsHtml(matches,names,PL,tour){
   let inns=B.reduce((t,r)=>Math.max(t,r.a.inns),0),noSum=B.reduce((t,r)=>t+r.a.inns-r.a.outs,0),outs=B.reduce((t,r)=>t+r.a.outs,0),runs=B.reduce((t,r)=>t+r.a.runs,0),balls=B.reduce((t,r)=>t+r.a.balls,0),h=B.reduce((t,r)=>r.a.hs>t.hs||(r.a.hs===t.hs&&r.a.hsNo)?{hs:r.a.hs,no:r.a.hsNo}:t,{hs:-1,no:false}),f=B.reduce((t,r)=>t+r.a.f50,0),f1=B.reduce((t,r)=>t+r.a.f100,0);
   let body=B.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.inns)}${td(a.inns-a.outs)}${td("<b>"+a.runs+"</b>")}${td(a.hs+(a.hsNo?"*":""))}${td(batAvgText(a))}${td(batSrText(a))}${td(a.f50)}${td(a.f100)}</tr>`}).join("");
   let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(inns)}${td(noSum)}${td(runs)}${td(h.hs+(h.no?"*":""))}${td(batAvgText({runs,outs,inns}))}${td(batSrText({runs,balls}))}${td(f)}${td(f1)}</tr>`;
-  out+=`<h2>Player performance · Batting</h2>${tourTbl(["Player","M","Inn","NO","Runs","HS","Avg","SR","50s","100s"],body,tot)}`}
+  let bodyC=B.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td((r.g||"–")+"/"+a.inns)}${td(a.inns-a.outs)}${td("<b>"+a.runs+"</b>")}${td(a.hs+(a.hsNo?"*":""))}${td(batAvgText(a))}${td(batSrText(a))}${td(a.f50+"/"+a.f100)}</tr>`}).join(""),totC=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length+"/"+inns)}${td(noSum)}${td(runs)}${td(h.hs+(h.no?"*":""))}${td(batAvgText({runs,outs,inns}))}${td(batSrText({runs,balls}))}${td(f+"/"+f1)}</tr>`;
+  out+=`<h2>Player performance · Batting</h2>${tourCTbl(["Player","M/I","NO","Runs","HS","Avg","SR","50/100"],[88,36,26,38,30,42,30,38],bodyC,totC)}<div class="onlyPrt">${tourTbl(["Player","M","Inn","NO","Runs","HS","Avg","SR","50s","100s"],body,tot)}</div>`}
  let W=rows.filter(r=>r.a&&r.a.bowlInns).sort((x,y)=>y.a.w-x.a.w||(x.a.ob&&y.a.ob?x.a.rc/x.a.ob-y.a.rc/y.a.ob:0));
  if(W.length){
   let ob=W.reduce((t,r)=>t+r.a.ob,0),rc=W.reduce((t,r)=>t+r.a.rc,0),w=W.reduce((t,r)=>t+r.a.w,0),best=W.reduce((t,r)=>(r.a.bw>t.bw||(r.a.bw===t.bw&&r.a.br<t.br))?{bw:r.a.bw,br:r.a.br}:t,{bw:-1,br:0});
   let avg=(x,y)=>y?(x/y).toFixed(1):"–";
   let body=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.bowlInns)}${td(ballsToOv(a.ob))}${td(a.md||0)}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}${td(a.f5w||0)}</tr>`}).join("");
   let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(W.reduce((t,r)=>Math.max(t,r.a.bowlInns),0))}${td(ballsToOv(ob))}${td(W.reduce((t,r)=>t+(r.a.md||0),0))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}${td(W.reduce((t,r)=>t+(r.a.f5w||0),0))}</tr>`;
-  out+=`<h2>Bowling</h2>${tourTbl(["Player","M","Inn","O","Mdns","R","W","Best","Avg","Econ","5W"],body,tot)}`}
+  let bodyC=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td((r.g||"–")+"/"+a.bowlInns)}${td(ballsToOv(a.ob))}${td(a.md||0)}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}${td(a.f5w||0)}</tr>`}).join(""),totC=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length+"/"+W.reduce((t,r)=>Math.max(t,r.a.bowlInns),0))}${td(ballsToOv(ob))}${td(W.reduce((t,r)=>t+(r.a.md||0),0))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}${td(W.reduce((t,r)=>t+(r.a.f5w||0),0))}</tr>`;
+  out+=`<h2>Bowling</h2>${tourCTbl(["Player","M/I","O","Mdns","R","W","Best","Avg","Econ","5W"],[70,28,26,32,28,24,38,32,34,24],bodyC,totC)}<div class="onlyPrt">${tourTbl(["Player","M","Inn","O","Mdns","R","W","Best","Avg","Econ","5W"],body,tot)}</div>`}
  if(out)out+=`<div class="muted" style="font-size:12px;margin-top:4px">Worked out from the batting, bowling and fielding entries in each match review.</div>`;
  return out}
 /* ===== Report improvements + analytics (tournament) ===== */
@@ -8697,16 +8700,18 @@ function tourFirstLead(m){let X=tourInnings(m);if(!X.multi)return null;let a=X.l
 function matchDateShort(m){let mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],p=d=>{let x=String(d||"").split("-");return x.length>=3?{d:+x[2],m:+x[1]-1}:null},a=p(m.date),b=m.endDate&&m.endDate>(m.date||"")?p(m.endDate):null;if(!a)return esc(fmtDate(m.date)||"?");if(!b)return a.d+" "+mo[a.m];return a.m===b.m?a.d+"–"+b.d+" "+mo[a.m]:a.d+" "+mo[a.m]+" – "+b.d+" "+mo[b.m]}
 function tourScoreLines(m){let X=tourInnings(m);if(!X.multi||!X.list.length)return null;let f=i=>i.r+(i.w!=null&&i.w<10?"/"+i.w:"")+(i.dec?"d":""),our=X.list.filter(i=>i.ours).map(f).join(" & "),op=X.list.filter(i=>!i.ours).map(f).join(" & ");return `<div>${esc(m.team||"Us")} ${our||"—"}</div><div>${esc(m.opp||"Opposition")} ${op||"—"}</div>`}
 function tourResultText(m){let oc=matchResultOutcome(m),ld=tourFirstLead(m);if(oc==="Draw"&&ld!==null)return "Draw · "+(ld>0?"led":ld<0?"trailed":"level")+" on 1st innings";return m.result||"—"}
+let _anSum=[],_anMiss=[];
+function anMissing(h){_anMiss.push(h.replace(/<[^>]+>/g,""));return ""}
 function anNote(n,what){return `<div class="muted" style="font-size:12px;margin:-6px 0 0">Based on ${n} ${what||"match"}${n===1?"":(what?"":"es")}.</div>`}
 function anNone(t){return `<div class="card muted anC">Not enough data yet. ${t}</div>`}
-function anTbl(cols,rows,L){L=L||[];let nn=i=>i&&!L.includes(i);return `<div class="rptTW"><table class="rptT" style="width:auto;min-width:72%"><tr>${cols.map((c,i)=>`<th class="${nn(i)?"n":""}">${c}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>i?`<td class="${nn(i)?"n":""}">${v}</td>`:`<td><b>${v}</b></td>`).join("")}</tr>`).join("")}</table></div>`}
+function anTbl(cols,rows,L){L=L||[];let nn=i=>i&&!L.includes(i);return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th class="${nn(i)?"n":""}">${c}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>i?`<td class="${nn(i)?"n":""}">${v}</td>`:`<td><b>${v}</b></td>`).join("")}</tr>`).join("")}</table></div>`}
 function anTag(t,c){let col={g:"#10b981",y:"#b8860b",r:"#d64545",m:"#6b7a74"}[c||"m"];return `<span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:${col};border:1px solid ${col};border-radius:10px;padding:1px 7px;white-space:nowrap">${t}</span>`}
 function anMed(a){a=a.slice().sort((x,y)=>x-y);let n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):0}
 function anTeamInsights(matches){
  let out="",ms=matches.filter(m=>matchTotals(m)),n=ms.length;
  /* Result drivers */
  {let h=`<h2>Result drivers</h2>`;
-  if(n<3)out+=h+anNone("Needs 3 matches with scores.");
+  if(n<3)out+=anMissing(h);
   else{
    let rows=ms.map(m=>{let X=tourInnings(m),o=X.list.filter(i=>i.ours).map(i=>i.r),p=X.list.filter(i=>!i.ours).map(i=>i.r),t=matchTotals(m),ld=tourFirstLead(m),oc=matchResultOutcome(m);
     return {our:o.length?Math.max(...o):t.fr,opp:p.length?Math.max(...p):t.ar,good:ld!==null?ld>0:oc==="Win",oc}});
@@ -8716,25 +8721,25 @@ function anTeamInsights(matches){
    let L=[`When we scored ${to}+ (${A.length} match${A.length===1?"":"es"}): ${word} ${A.filter(r=>r.good).length} of ${A.length}.`,`When the opposition scored ${tp}+ (${B.length} match${B.length===1?"":"es"}): ${outc(B)}.`];
    let rest=rows.filter(r=>r.our<to);if(rest.length)L.push(`When we scored under ${to} (${rest.length}): ${word} ${rest.filter(r=>r.good).length} of ${rest.length}.`);
    let ra=A.length?A.filter(r=>r.good).length/A.length:0,rb=rest.length?rest.filter(r=>r.good).length/rest.length:0,read=A.length&&rest.length&&ra>rb?`Reaching ${to} is the clearest route to a good start.`:(B.length&&B.every(r=>r.oc==="Draw")?`Big opposition totals have led to draws, so batting time matters.`:"");
-   out+=h+anNote(n)+`<div class="card anC" style="line-height:1.7">${L.join("<br>")}${read?`<div style="margin-top:6px"><b>Read-out:</b> ${read}</div>`:""}</div>`}}
+   if(read)_anSum.push(read);out+=h+`<div class="card anC" style="line-height:1.7">${L.join("<br>")}${read?`<div style="margin-top:6px"><b>Read-out:</b> ${read}</div>`:""}</div>`}}
  /* Batting depth */
  {let h=`<h2>Batting depth</h2>`,b=[0,0,0],tot=0,gr={};
   matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let k=m.id+"|"+(r.inn||1);(gr[k]=gr[k]||[]).push(+r.runs||0)}));
   Object.values(gr).forEach(a=>a.forEach((v,i)=>{b[i<3?0:i<7?1:2]+=v;tot+=v}));
-  if(tot<60)out+=h+anNone("Needs batting scorecards.");
+  if(tot<60)out+=anMissing(h);
   else{let p=b.map(v=>Math.round(v*100/tot)),cols=["#10b981","#3b82f6","#b8860b"],lab=["Top 3","No. 4–7","No. 8–11"];
-   out+=h+anNote(matches.filter(m=>(m.battingReview||[]).length).length)+`<div class="card anC"><div style="display:flex;height:18px;border-radius:9px;overflow:hidden">${p.map((v,i)=>`<i style="width:${Math.max(v,0)}%;background:${cols[i]}"></i>`).join("")}</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px">${p.map((v,i)=>`<span><b style="color:${cols[i]}">${v}%</b> ${lab[i]}</span>`).join("")}</div><div class="muted" style="font-size:12px;margin-top:6px">${p[0]>=65?"Runs lean heavily on the top three.":p[2]<8?"The tail adds very little.":"Runs are shared fairly across the order."} Uses the order batters were entered in the scorecard.</div></div>`}}
+   _anSum.push(`Top three batters scored ${p[0]}% of the runs; numbers 8–11 scored ${p[2]}%.`);out+=h+`<div class="card anC"><div style="display:flex;height:18px;border-radius:9px;overflow:hidden">${p.map((v,i)=>`<i style="width:${Math.max(v,0)}%;background:${cols[i]}"></i>`).join("")}</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px">${p.map((v,i)=>`<span><b style="color:${cols[i]}">${v}%</b> ${lab[i]}</span>`).join("")}</div><div class="muted" style="font-size:12px;margin-top:6px">${p[0]>=65?"Runs lean heavily on the top three.":p[2]<8?"The tail adds very little.":"Runs are shared fairly across the order."} Uses the order batters were entered in the scorecard.</div></div>`}}
  /* Start conversion */
  {let h=`<h2>Start conversion</h2>`,i30=0,i50=0,i100=0,gone={};
   matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let v=+r.runs||0;if(v>=30)i30++;if(v>=50)i50++;if(v>=100)i100++;if(v>=30&&v<50&&isOutText(r.dismissal)){let k=nameKey(r.name);gone[k]=gone[k]||{n:r.name,c:0};gone[k].c++}}));
-  if(i30<3)out+=h+anNone("Needs a few innings of 30 or more.");
+  if(i30<3)out+=anMissing(h);
   else{let g=Object.values(gone).sort((a,b)=>b.c-a.c).slice(0,3),pc=(a,b)=>b?Math.round(a*100/b)+"%":"0%";
-   out+=h+anNote(matches.filter(m=>(m.battingReview||[]).length).length)+`<div class="card anC" style="line-height:1.7">Reached 30: <b>${i30}</b> → went on to 50: <b>${i50}</b> (${pc(i50,i30)}) → 100: <b>${i100}</b><br>${g.length?`Got out between 30 and 49: ${g.map(x=>esc(x.n)+(x.c>1?" ×"+x.c:"")).join(", ")}`:`<span class="muted">Nobody was dismissed between 30 and 49.</span>`}</div>`}}
+   out+=h+`<div class="card anC" style="line-height:1.7">Reached 30: <b>${i30}</b> → went on to 50: <b>${i50}</b> (${pc(i50,i30)}) → 100: <b>${i100}</b><br>${g.length?`Got out between 30 and 49: ${g.map(x=>esc(x.n)+(x.c>1?" ×"+x.c:"")).join(", ")}`:`<span class="muted">Nobody was dismissed between 30 and 49.</span>`}</div>`}}
  /* Tournament trend */
  {let h=`<h2>Tournament trend</h2>`,s=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),k=Math.floor(s.length/2);
-  if(s.length<3||k<1)out+=h+anNone("Needs 3 or more matches.");
+  if(s.length<3||k<1)out+=anMissing(h);
   else{let a=rptMetrics(s.slice(0,k)),b=rptMetrics(s.slice(-k)),r2=x=>x.toFixed(2),r0=x=>Math.round(x)+"%",rows=[["Run rate",rptArrow(a.rrFor,b.rrFor,true,r2)],["Batting average",rptArrow(a.batAvg,b.batAvg,true)],["Economy",rptArrow(a.econ,b.econ,false,r2)],["Catch rate",rptArrow(a.catchPct,b.catchPct,true,r0)]].filter(r=>r[1]);
-   out+=h+anNote(s.length)+(rows.length?`<div class="card anC" style="line-height:1.8">${rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}<div class="muted" style="font-size:12px;margin-top:4px">First ${k} match${k===1?"":"es"} compared with the latest ${k}.</div></div>`:anNone("Needs scores or scorecards."))}}
+   out+=h+(rows.length?`<div class="card anC" style="line-height:1.8">${rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}<div class="muted" style="font-size:12px;margin-top:4px">First ${k} match${k===1?"":"es"} compared with the latest ${k}.</div></div>`:anNone("Needs scores or scorecards."))}}
  return out}
 function anPlayerInsights(matches,PL,T){
  let out="",ms=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
@@ -8742,28 +8747,30 @@ function anPlayerInsights(matches,PL,T){
  {let h=`<h2>Player form</h2>`,by={};
   ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let k=nameKey(r.name);(by[k]=by[k]||{n:r.name,a:[]}).a.push(+r.runs||0)}));
   let rows=Object.values(by).filter(x=>x.a.length>=3).map(x=>{let a=x.a,k=a.length>=6?5:3,rec=a.slice(-k),ra=rec.reduce((s,v)=>s+v,0)/k,oa=a.reduce((s,v)=>s+v,0)/a.length,ref=oa||1,tag=ra>=oa*1.15&&ra>0?["IN FORM","g"]:ra<=oa*0.85?["FADING","r"]:["STEADY","m"];return {n:x.n,k,ra,oa,tag}}).sort((a,b)=>b.ra-a.ra);
-  if(!rows.length)out+=h+anNone("Needs 3 or more innings per batter.");
-  else out+=h+anNote(ms.length)+anTbl(["Player","Recent","Overall","Form"],rows.map(r=>[esc(r.n),r.ra.toFixed(1)+` <span class="muted">(last ${r.k})</span>`,r.oa.toFixed(1),anTag(r.tag[0],r.tag[1])]),[3])+`<div class="muted" style="font-size:12px;margin-top:6px">Runs per innings. In form or fading means 15% above or below the batter's own average.</div>`}
+  if(!rows.length)out+=anMissing(h);
+  else{let hi=rows.filter(r=>r.tag[0]==="IN FORM").map(r=>r.n),lo=rows.filter(r=>r.tag[0]==="FADING").map(r=>r.n);if(hi.length)_anSum.push("In form: "+hi.slice(0,3).join(", ")+".");if(lo.length)_anSum.push("Fading: "+lo.slice(0,3).join(", ")+".")}
+  if(rows.length)out+=h+anTbl(["Player","Recent","Overall","Form"],rows.map(r=>[esc(r.n),r.ra.toFixed(1)+` <span class="muted">(last ${r.k})</span>`,r.oa.toFixed(1),anTag(r.tag[0],r.tag[1])]),[3])+`<div class="muted" style="font-size:12px;margin-top:6px">Runs per innings. In form or fading means 15% above or below the batter's own average.</div>`}
  /* How batters get out */
  {let h=`<h2>How batters get out</h2>`,by={},kind=d=>{d=String(d||"").toLowerCase();return /lbw/.test(d)?"LBW":/run ?out/.test(d)?"Run out":/stump/.test(d)?"Stumped":/hit wicket/.test(d)?"Hit wicket":/^c\s|caught|\bct\b|c&b|c & b/.test(d)?"Caught":/^b\s|bowled/.test(d)?"Bowled":"Other"},foc={LBW:"Play straighter and get forward to the pitch of the ball.",Bowled:"Tighten defence and watch the ball onto the bat.","Caught":"Shot selection: keep the ball down against good lengths.","Run out":"Calling and running between the wickets.",Stumped:"Footwork against spin.","Hit wicket":"Balance and room at the crease."};
   matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name||!isOutText(r.dismissal))return;let k=nameKey(r.name),q=(by[k]=by[k]||{n:r.name,t:0,c:{}});q.t++;let d=kind(r.dismissal);q.c[d]=(q.c[d]||0)+1}));
   let rows=Object.values(by).filter(x=>x.t>=2).map(x=>{let e=Object.entries(x.c).sort((a,b)=>b[1]-a[1])[0];return {n:x.n,t:x.t,k:e[0],c:e[1]}}).filter(x=>x.c>=2&&x.k!=="Other").sort((a,b)=>b.c-a.c);
-  if(!rows.length)out+=h+anNone("Needs batters dismissed 2 or more times the same way.");
-  else out+=h+anNote(matches.filter(m=>(m.battingReview||[]).length).length)+anTbl(["Player","Out","Most common","Focus"],rows.map(r=>[esc(r.n),r.t,`${r.k} ×${r.c}`,`${foc[r.k]}`]),[2,3])}
+  if(!rows.length)out+=anMissing(h);
+  else out+=h+anTbl(["Player","Out","Most common","Focus"],rows.map(r=>[esc(r.n),r.t,`${r.k} ×${r.c}`,`${foc[r.k]}`]),[2,3])}
  /* Bowler profiles */
  {let h=`<h2>Bowler profiles</h2>`,tE=T.ob?T.rc*6/T.ob:null,tS=T.wkts?T.ob/T.wkts:null;
   let B=PL.filter(p=>p.ob>=12&&p.bowlInns).map(p=>{let ec=p.rc*6/p.ob,sr=p.w?p.ob/p.w:null,av=p.w?p.rc/p.w:null,md=(p.md||0)*6*100/p.ob,pr=tE&&ec<=tE*0.9,st=tS&&sr&&sr<=tS*0.85,ex=tE&&ec>=tE*1.15,tag=pr&&st?["ALL-ROUND","g"]:st?["STRIKE","g"]:pr?["PRESSURE","g"]:ex?["EXPENSIVE","r"]:["STEADY","m"];return {p,ec,sr,av,md,tag}}).sort((a,b)=>a.ec-b.ec);
-  if(B.length<2)out+=h+anNone("Needs 2 bowlers with at least 2 overs each.");
-  else out+=h+anNote(matches.filter(m=>(m.bowlingReview||[]).length).length)+anTbl(["Bowler","Econ","Avg","SR","Mdn %","Type"],B.map(x=>[esc(x.p.name),x.ec.toFixed(2),x.av!=null?x.av.toFixed(1):"–",x.sr!=null?x.sr.toFixed(0):"–",Math.round(x.md)+"%",anTag(x.tag[0],x.tag[1])]),[5])+`<div class="muted" style="font-size:12px;margin-top:6px">SR is balls per wicket. Mdn % is the share of overs that were maidens. Pressure means economy 10% better than the team's, strike means a wicket quicker than the team's.</div>`}
+  if(B.length<2)out+=anMissing(h);
+  else out+=h+anTbl(["Bowler","Econ","Avg","SR","Mdn %","Type"],B.map(x=>[esc(x.p.name),x.ec.toFixed(2),x.av!=null?x.av.toFixed(1):"–",x.sr!=null?x.sr.toFixed(0):"–",Math.round(x.md)+"%",anTag(x.tag[0],x.tag[1])]),[5])+`<div class="muted" style="font-size:12px;margin-top:6px">SR is balls per wicket. Mdn % is the share of overs that were maidens. Pressure means economy 10% better than the team's, strike means a wicket quicker than the team's.</div>`}
  /* All-rounder value */
  {let h=`<h2>All-rounder value</h2>`,A=PL.filter(p=>p.runs>0&&p.w>0).map(p=>({p,v:p.runs/30+p.w*0.6})).sort((a,b)=>b.v-a.v).slice(0,6);
-  if(!A.length)out+=h+anNone("Needs players who both batted and took wickets.");
-  else out+=h+anNote(matches.length)+anTbl(["Player","Runs","Wkts","Value"],A.map(x=>[esc(x.p.name),x.p.runs,x.p.w,x.v.toFixed(1)]))+`<div class="muted" style="font-size:12px;margin-top:6px">Value = runs ÷ 30 + wickets × 0.6, so a wicket counts about the same as 20 runs.</div>`}
+  if(!A.length)out+=anMissing(h);
+  else out+=h+anTbl(["Player","Runs","Wkts","Value"],A.map(x=>[esc(x.p.name),x.p.runs,x.p.w,x.v.toFixed(1)]))+`<div class="muted" style="font-size:12px;margin-top:6px">Value = runs ÷ 30 + wickets × 0.6, so a wicket counts about the same as 20 runs.</div>`}
  return out}
 function anFieldingReliability(matches,PL){
  let h=`<h2>Fielding reliability</h2>`,R=PL.filter(p=>p.ct+p.dr>=2).map(p=>{let r=p.ct/(p.ct+p.dr)*100;return {p,r,tag:r>=85?["SAFE","g"]:r>=65?["OK","y"]:["DROPS","r"]}}).sort((a,b)=>b.r-a.r||b.p.ct-a.p.ct);
- if(R.length<2)return h+anNone("Needs 2 fielders with at least 2 catching chances.");
- return h+anNote(matches.length)+anTbl(["Player","Caught","Dropped","Catch %","Rating"],R.map(x=>[esc(x.p.name),x.p.ct,x.p.dr,Math.round(x.r)+"%",anTag(x.tag[0],x.tag[1])]),[4])+`<div class="muted" style="font-size:12px;margin-top:6px">Catch % = catches ÷ (catches + drops).</div>`}
+ if(R.length<2)return anMissing(h);
+ {let d=R.filter(x=>x.tag[0]==="DROPS").map(x=>x.p.name);if(d.length)_anSum.push("Catching to work on: "+d.slice(0,3).join(", ")+".")}
+ return h+anTbl(["Player","Caught","Dropped","Catch %","Rating"],R.map(x=>[esc(x.p.name),x.p.ct,x.p.dr,Math.round(x.r)+"%",anTag(x.tag[0],x.tag[1])]),[4])+`<div class="muted" style="font-size:12px;margin-top:6px">Catch % = catches ÷ (catches + drops).</div>`}
 function buildTournamentReport(forceId){
  let tid=forceId||document.getElementById("reportTournament").value;
  let t=db.tournaments.find(x=>x.id===tid);if(!t)return;
@@ -8852,8 +8859,9 @@ function buildTournamentReport(forceId){
  let pathHtml=campPathwayHtml(sqPl);
  let notes=t.notes?`<h2>Notes</h2><div class="card"><p>${esc(t.notes)}</p></div>`:"";
  let squadOnly=(!rowsP.length&&sqPl.length)?`<h2>Squad</h2><div class="card"><p>${sqPl.map(p=>esc(p.name)).join(", ")}</p></div>`:"";
+ _anSum=[];_anMiss=[];let insHtml="";if(matches.length){let ib=anTeamInsights(matches)+anPlayerInsights(matches,PL,T)+anFieldingReliability(matches,PL);insHtml=`<h2>Insights &amp; Analytics</h2><div class="muted" style="margin:-2px 0 6px;font-size:12px">Patterns drawn from the data above · based on ${matches.length} match${matches.length===1?"":"es"}</div>`+(_anSum.length?`<div class="card anC" style="line-height:1.7"><b>In short</b><br>${_anSum.slice(0,5).map(x=>"• "+esc(x)).join("<br>")}</div>`:"")+ib+(_anMiss.length?`<div class="muted" style="font-size:12px;margin-top:8px">Not enough data yet for: ${_anMiss.join(", ")}.</div>`:"")}
  reportShell(`Tournament Report — ${esc(t.name)}`,`${(t.startDate||t.endDate)?esc(fmtDate(t.startDate)||"?")+" → "+esc(fmtDate(t.endDate)||"?")+" · ":""}${matches.length} match${matches.length!==1?"es":""}`,
-  `${head}${awHtml}${logHtml}${trends}${pHtml}${fHtml}${dHtml}${matches.length?`<h2>Insights &amp; Analytics</h2><div class="muted" style="margin:-2px 0 6px;font-size:12px">Patterns drawn from the data above · based on ${matches.length} match${matches.length===1?"":"es"}</div>`+anTeamInsights(matches)+anPlayerInsights(matches,PL,T)+anFieldingReliability(matches,PL):""}${pathHtml}${lHtml}${notes}${selectionNotesHtml(t)}${squadOnly}${matches.length?`<div class="muted" style="font-size:12px;margin-top:10px">Figures count only matches with scores entered. Upcoming fixtures are listed for reference.</div>`:""}`);
+  `${head}${awHtml}${logHtml}${trends}${pHtml}${fHtml}${dHtml}${insHtml}${pathHtml}${lHtml}${notes}${selectionNotesHtml(t)}${squadOnly}${matches.length?`<div class="muted" style="font-size:12px;margin-top:10px">Figures count only matches with scores entered. Upcoming fixtures are listed for reference.</div>`:""}`);
 }
 function seasonAnalyticsReport(){
  if(!db.seasons.length){alert("Add a season first (Teams & Seasons).");return}
@@ -9080,7 +9088,7 @@ async function reportPdfBuild(opt){
         if(r.height<HP*0.5){if(el.tagName!=="H2"&&!(el.previousElementSibling&&el.previousElementSibling.tagName==="H2")&&!(el.classList&&el.classList.contains("rptSec")&&el.children.length<=2&&el.querySelector(":scope>h2")))cands.push(y+r.height);if((el.matches&&el.matches(".card,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptMast"))||(r.height<HP*0.3&&!/^(TD|TH|TR|TABLE|TBODY|THEAD|BODY|HTML)$/.test(el.tagName)&&((bg&&bg[3]>0.04)||parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderLeftWidth)>0)))wholes.push([y,y+r.height])}}
       if(el.tagName==="H2"){const ps=W.getComputedStyle(el,"::after");if(ps&&ps.content&&ps.content!=="none"&&ps.content!=="normal"){const bgc=rgb(ps.backgroundColor),hh=parseFloat(ps.height)||2;
         if(bgc&&bgc[3]>0.04){const rg2=D.createRange();rg2.selectNodeContents(el);const gx=(parseFloat(cs.columnGap)||10),x0=rg2.getBoundingClientRect().right-rr.left+gx,x1=r.right-rr.left;if(x1-x0>8)items.push({t:"r",x:x0,y:y+r.height/2-hh/2,w:x1-x0,h:hh,f:over(bgc),r:0})}}}
-      if(el.tagName==="TABLE"){const fr0=el.rows&&el.rows[0];if(fr0&&fr0.querySelector("th")){const a=fr0.getBoundingClientRect();heads.push({t0:y,t1:y+r.height,h0:a.top-rr.top,h1:a.bottom-rr.top})}}
+      if(el.tagName==="TABLE"){const hr=[];if(el.rows)for(const q of el.rows){if([...q.cells].every(c=>c.tagName==="TH"))hr.push(q);else break}if(hr.length){const a=hr[0].getBoundingClientRect(),z=hr[hr.length-1].getBoundingClientRect();heads.push({t0:y,t1:y+r.height,h0:a.top-rr.top,h1:z.bottom-rr.top})}}
       for(const n of el.childNodes){
         if(n.nodeType!==3||!n.textContent.trim())continue;
         const up=cs.textTransform==="uppercase",size=parseFloat(cs.fontSize),bold=parseInt(cs.fontWeight)>=600,col=over(rgb(cs.color))||[0,0,0];
@@ -9385,8 +9393,9 @@ function rptPrintPicker(){
  groups.forEach((g,i)=>{let w=document.createElement("div");w.className="rptSec";w.dataset.i=i;g.nodes[0].before(w);g.nodes.forEach(n=>w.appendChild(n));g.el=w;w.classList.toggle("rptOff",off.has(g.title))});
  let box=document.createElement("details");box.className="card noPrint rptPick";box.style.margin="10px 0";
  let draw=()=>{
-  let n=groups.filter(g=>!g.el.classList.contains("rptOff")).length;
-  box.innerHTML=`<summary style="cursor:pointer"><b>Print options</b> <span class="muted">· ${n} of ${groups.length} sections will print</span></summary>
+  const INSX=["Result drivers","Batting depth","Start conversion","Tournament trend","Player form","How batters get out","Bowler profiles","All-rounder value","Fielding reliability"],cg=groups.filter(g=>!(INSX.includes(g.title)&&groups.some(x=>x.title==="Insights & Analytics")));
+  let n=cg.filter(g=>!g.el.classList.contains("rptOff")).length;
+  box.innerHTML=`<summary style="cursor:pointer"><b>Print options</b> <span class="muted">· ${n} of ${cg.length} sections will print</span></summary>
   <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap"><button type="button" class="btn secondary" data-p="full">Full report</button><button type="button" class="btn secondary" data-p="sum">Summary only</button></div>
   ${(()=>{const INS=["Result drivers","Batting depth","Start conversion","Tournament trend","Player form","How batters get out","Bowler profiles","All-rounder value","Fielding reliability"],on=g=>!g.el.classList.contains("rptOff"),lb=(g,i,ind,b)=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0${ind?";margin-left:22px":""}"><input type="checkbox" style="width:auto" ${b?"data-m":"data-i"}="${i}" ${on(g)?"checked":""}> ${b?"<b>"+esc(g.title)+"</b>":esc(g.title)}</label>`,sl=t=>`<div class="muted" style="margin:4px 0 0 22px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700">${t}</div>`;
   return groups.map((g,i)=>{if(INS.includes(g.title)&&groups.some(x=>x.title==="Insights & Analytics"))return "";
@@ -9403,7 +9412,7 @@ function rptPrintPicker(){
   box.querySelectorAll("button[data-p]").forEach(b=>b.onclick=()=>{box.dataset.open="1";groups.forEach(g=>g.el.classList.toggle("rptOff",b.dataset.p==="sum"&&!RPT_SUMMARY_KEEP.test(g.title)));commit()})};
  let commit=()=>{rptPrefsSave(key,groups.filter(g=>g.el.classList.contains("rptOff")).map(g=>g.title));draw()};
  if(_rptOpenBox){box.dataset.open="1";_rptOpenBox=false}
- r.querySelectorAll("table.rptT").forEach(t=>{if(t.tHead)return;let f=t.rows[0];if(f&&f.querySelector("th")&&t.rows.length>2){let h=document.createElement("thead");h.appendChild(f);t.prepend(h)}});
+ r.querySelectorAll("table.rptT").forEach(t=>{if(t.tHead)return;let hr=[];for(const r of t.rows){if([...r.cells].every(c=>c.tagName==="TH"))hr.push(r);else break}if(hr.length&&t.rows.length>hr.length+1){let h=document.createElement("thead");hr.forEach(r=>h.appendChild(r));t.prepend(h)}});
  draw();r.prepend(box);rptApplyLayout();rptLayoutNote()}
 
 /* ===== Business Tools: Invoices, Payment Reminders, Match Narrative, Reflection Themes, Custom Reports, Certificates ===== */
