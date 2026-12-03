@@ -8951,8 +8951,28 @@ function printReport(){
     st.textContent='@page{@bottom-left{content:"'+t+' · Generated '+fmtDate(today())+(who?" · "+who:"")+'";font:7.5pt sans-serif;color:#777}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:7.5pt sans-serif;color:#777}}'}
   }catch(e){}
   document.body.classList.add("printingReport");
-  setTimeout(()=>window.print(),100);
+  let fired=false;window.addEventListener("beforeprint",()=>{fired=true},{once:true});
+  setTimeout(()=>{try{window.print()}catch(e){}},100);
+  /* iPhone Home Screen apps often ignore window.print(): if no print started, offer a file instead */
+  let standalone=window.navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+  if(standalone)setTimeout(()=>{if(!fired){document.body.classList.remove("printingReport");reportFileFallback()}},1300);
 }
+function reportFileObj(){
+  let r=document.querySelector("#sheet .report");if(!r)return null;
+  let c=r.cloneNode(true);c.querySelectorAll(".noPrint,.reportActions,.rptPick").forEach(x=>x.remove());
+  let t=(document.title||"Report").replace(/[\\/:*?"<>|]/g," ").trim()||"Report",css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+  let html='<!doctype html><html class="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+t+'</title><style>'+css+'</style></head><body style="margin:0;padding:12px;background:#fff">'+c.outerHTML+'</body></html>';
+  return new File([html],t+".html",{type:"text/html"})}
+function reportFileFallback(){
+  let m=document.getElementById("rptFbBox");if(m)m.remove();
+  m=document.createElement("div");m.id="rptFbBox";m.className="noPrint";
+  m.style.cssText="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px";
+  m.innerHTML='<div class="card" style="max-width:420px;width:100%;padding:18px"><h3 style="margin:0 0 8px">Printing is blocked here</h3><div class="muted" style="font-size:13px;line-height:1.5;margin-bottom:12px">iPhone does not let Home Screen apps open the print screen. Save this report as a file instead, then open it in Files or Safari and print or save it as a PDF from there.</div><button class="btn primary" style="width:100%" onclick="reportFileShare()">Share / save report file</button><button class="btn secondary" style="width:100%;margin-top:8px" onclick="document.getElementById(\'rptFbBox\').remove()">Close</button></div>';
+  document.body.appendChild(m)}
+async function reportFileShare(){
+  let f=reportFileObj();if(!f){alert("Open a report first");return}
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});return}}catch(e){if(e&&e.name==="AbortError")return}
+  let u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 window.addEventListener("afterprint",()=>{document.body.classList.remove("printingReport");let st=document.getElementById("pgFootStyle");if(st)st.textContent=""});
 function sessionDateTimeKey(s){return `${s.date||""} ${s.time||"00:00"}`}
 function fmtDate(iso){if(!iso||typeof iso!=="string"||!/^\d{4}-\d{2}-\d{2}/.test(iso))return iso||"";let[y,m,d]=iso.slice(0,10).split("-");return `${d}-${m}-${y}`}
@@ -12559,7 +12579,7 @@ function squadHeatmap(){
  let sk=allSkillsFor(_hm.d),rows=ps.map(p=>({p,l:vzLatestSkill(playerAssessments(p),_hm.d)})).filter(r=>r.l.some(x=>x.v>0));
  let body=rows.length<1?vzNote("No assessments for "+_hm.d+" yet."):`<div style="overflow:auto;max-height:60vh"><table class="vzHeat"><tr><th></th>${sk.map(n=>`<th><div style="writing-mode:vertical-rl;transform:rotate(180deg);height:78px;margin:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n)}</div></th>`).join("")}<th>Avg</th></tr>${rows.map(r=>{let vs=r.l.filter(x=>x.v>0),av=vs.reduce((a,x)=>a+x.v,0)/vs.length;return `<tr><td class="n" onclick="closeM();setTimeout(()=>playerView('${r.p.id}'),50)"><b>${esc(r.p.name)}</b></td>${r.l.map(x=>`<td class="c" style="background:${x.v?vzCol(x.v):"rgba(128,128,128,.25)"}" title="${esc(x.n)}">${x.v?(Number.isInteger(x.v)?x.v:x.v.toFixed(1)):"·"}</td>`).join("")}<td class="c" style="background:${vzCol(av)}">${av.toFixed(1)}</td></tr>`}).join("")}</table></div>
  <div class="vzLeg"><span>Latest rating per skill, /10 · red = low, green = high · tap a name to open the profile</span></div>`;
- modal(`<div class="sheetHead"><h2>Squad skills</h2><button class="x" onclick="closeM()">×</button></div><div class="toolbar noPrint"><select onchange="_hm.d=this.value;squadHeatmap()">${disc.map(d=>`<option ${d===_hm.d?"selected":""}>${esc(d)}</option>`).join("")}</select><select onchange="_hm.team=this.value;squadHeatmap()"><option value="">All teams</option>${teams.map(t=>`<option ${t===_hm.team?"selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn secondary" onclick="window.print()">Print</button></div><div class="vz">${body}</div>`)}
+ modal(`<div class="sheetHead"><h2>Squad skills</h2><button class="x" onclick="closeM()">×</button></div><div class="toolbar noPrint"><select onchange="_hm.d=this.value;squadHeatmap()">${disc.map(d=>`<option ${d===_hm.d?"selected":""}>${esc(d)}</option>`).join("")}</select><select onchange="_hm.team=this.value;squadHeatmap()"><option value="">All teams</option>${teams.map(t=>`<option ${t===_hm.team?"selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn secondary" onclick="printReport()">Print</button></div><div class="vz">${body}</div>`)}
 
 /* ===== v132: report visuals ===== */
 function vzHBars(rows,max,unit){
