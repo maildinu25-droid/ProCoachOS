@@ -8978,10 +8978,8 @@ async function reportPdfBuild(){
   document.body.appendChild(fr);
   try{
     const D=fr.contentDocument,W=fr.contentWindow;
-    D.open();D.write('<!doctype html><html class="light" style="'+vars+'font-family:'+cs0.fontFamily.replace(/"/g,"'")+'"><head><meta charset="utf-8"><style>'+css+'</style><style>.report,.report *{font-family:Helvetica,Arial,sans-serif!important;letter-spacing:0!important}.report table.rptT{width:auto!important;min-width:0!important;max-width:100%!important}.report .rptT th,.report .rptT td{padding:4px 9px!important}.report .rptT th:first-child,.report .rptT td:first-child{min-width:26mm}.report .rptTW{overflow:visible!important}</style></head><body class="printingReport"><div id="modal" class="modal open"><div id="sheet" class="sheet">'+c.outerHTML+'</div></div></body></html>');D.close();
+    D.open();D.write('<!doctype html><html class="light" style="'+vars+'font-family:'+cs0.fontFamily.replace(/"/g,"'")+'"><head><meta charset="utf-8"><style>'+css+'</style></head><body class="printingReport"><div id="modal" class="modal open"><div id="sheet" class="sheet">'+c.outerHTML+'</div></div></body></html>');D.close();
     await new Promise(r=>setTimeout(r,250));
-    /* even type: bucket every size into 4 steps so text reads the same throughout */
-    {const rp=D.querySelector(".report");[rp,...rp.querySelectorAll("*")].forEach(e=>{if(e.closest("svg"))return;const px=parseFloat(W.getComputedStyle(e).fontSize)||12,v=px<=15.5?12:px<=20?14.7:px<=30?17.3:24;e.style.setProperty("font-size",v+"px","important");e.style.setProperty("line-height","1.35","important")})}
     await new Promise(r=>setTimeout(r,200));
     const live=D.querySelector(".report"),rr=live.getBoundingClientRect(),isGs=live.classList.contains("gs");
     const rgb=s=>{let m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(s||"");if(!m)return null;let a=m[4]===undefined?1:(String(m[4]).endsWith("%")?parseFloat(m[4])/100:parseFloat(m[4]));return [+m[1],+m[2],+m[3],a]};
@@ -8994,11 +8992,17 @@ async function reportPdfBuild(){
       if(/^(page|always)$/.test(cs.breakAfter)||/^(page|always)$/.test(cs.pageBreakAfter))forced.push(y+r.height);
       if(/^(page|always)$/.test(cs.breakBefore)||/^(page|always)$/.test(cs.pageBreakBefore))forced.push(y);
       if(r.width>=1&&r.height>=1){
-        let bg=rgb(cs.backgroundColor);if(bg&&bg[3]>0.04)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(bg)});
-        else if(/gradient/.test(cs.backgroundImage)){let g=rgb((cs.backgroundImage.match(/rgba?\([^)]*\)/)||[])[0]);if(g)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(g)})}
-        [["Top",0],["Bottom",1],["Left",2],["Right",3]].forEach(([sd,i])=>{let bw=parseFloat(cs["border"+sd+"Width"]);if(bw>0&&cs["border"+sd+"Style"]!=="none"){let bc=rgb(cs["border"+sd+"Color"]);if(bc&&bc[3]>0.04){let f=over(bc);
-          if(i===0)items.push({t:"r",x,y,w:r.width,h:bw,f});else if(i===1)items.push({t:"r",x,y:y+r.height-bw,w:r.width,h:bw,f});else if(i===2)items.push({t:"r",x,y,w:bw,h:r.height,f});else items.push({t:"r",x:x+r.width-bw,y,w:bw,h:r.height,f})}}});
+        const rad=Math.min(parseFloat(cs.borderTopLeftRadius)||0,r.width/2,r.height/2);
+        let bg=rgb(cs.backgroundColor);if(bg&&bg[3]>0.04)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(bg),r:rad});
+        else if(/gradient/.test(cs.backgroundImage)){let g=rgb((cs.backgroundImage.match(/rgba?\([^)]*\)/)||[])[0]);if(g)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(g),r:rad})}
+        const bws=["Top","Right","Bottom","Left"].map(sd=>parseFloat(cs["border"+sd+"Width"])||0),bst=["Top","Right","Bottom","Left"].map(sd=>cs["border"+sd+"Style"]),bcs=["Top","Right","Bottom","Left"].map(sd=>cs["border"+sd+"Color"]);
+        const uni=bws[0]>0&&bws.every(v=>v===bws[0])&&bst.every(v=>v===bst[0]&&v!=="none")&&bcs.every(v=>v===bcs[0]);
+        if(uni){let bc=rgb(bcs[0]);if(bc&&bc[3]>0.04)items.push({t:"s",x,y,w:r.width,h:r.height,bw:bws[0],c:over(bc),r:rad,d:bst[0]==="dashed"||bst[0]==="dotted"})}
+        else [["Top",0],["Bottom",1],["Left",2],["Right",3]].forEach(([sd,i])=>{let bw=parseFloat(cs["border"+sd+"Width"]);if(bw>0&&cs["border"+sd+"Style"]!=="none"){let bc=rgb(cs["border"+sd+"Color"]);if(bc&&bc[3]>0.04){let f=over(bc);
+          if(i===0)items.push({t:"r",x,y,w:r.width,h:bw,f,r:0});else if(i===1)items.push({t:"r",x,y:y+r.height-bw,w:r.width,h:bw,f,r:0});else if(i===2)items.push({t:"r",x,y,w:bw,h:r.height,f,r:rad?0:0});else items.push({t:"r",x:x+r.width-bw,y,w:bw,h:r.height,f,r:0})}}});
         if(r.height<HP*0.5)cands.push(y+r.height)}
+      if(el.tagName==="H2"){const ps=W.getComputedStyle(el,"::after");if(ps&&ps.content&&ps.content!=="none"&&ps.content!=="normal"){const bgc=rgb(ps.backgroundColor),hh=parseFloat(ps.height)||2;
+        if(bgc&&bgc[3]>0.04){const rg2=D.createRange();rg2.selectNodeContents(el);const gx=(parseFloat(cs.columnGap)||10),x0=rg2.getBoundingClientRect().right-rr.left+gx,x1=r.right-rr.left;if(x1-x0>8)items.push({t:"r",x:x0,y:y+r.height/2-hh/2,w:x1-x0,h:hh,f:over(bgc),r:0})}}}
       for(const n of el.childNodes){
         if(n.nodeType!==3||!n.textContent.trim())continue;
         const up=cs.textTransform==="uppercase",size=parseFloat(cs.fontSize),bold=parseInt(cs.fontWeight)>=600,col=over(rgb(cs.color))||[0,0,0];
@@ -9031,10 +9035,14 @@ async function reportPdfBuild(){
     pages.forEach(([s0,e0],pi)=>{
       let st="";
       items.forEach(it=>{
-        if(it.t==="r"){let t=Math.max(it.y,s0),b=Math.min(it.y+it.h,e0);if(b-t<=0.2)return;
-          st+=cl(it.f)+" rg "+f2(M+it.x*k)+" "+f2(PH-M-(b-s0)*k)+" "+f2(it.w*k)+" "+f2((b-t)*k)+" re f\n"}
+        const rrp=(x,y,w,h,r)=>{const P=(...v)=>v.map(f2).join(" ");if(r<=0.2)return P(x,y,w,h)+" re\n";const c=r*0.5523;
+          return P(x+r,y)+" m "+P(x+w-r,y)+" l "+P(x+w-r+c,y,x+w,y+r-c,x+w,y+r)+" c "+P(x+w,y+h-r)+" l "+P(x+w,y+h-r+c,x+w-r+c,y+h,x+w-r,y+h)+" c "+P(x+r,y+h)+" l "+P(x+r-c,y+h,x,y+h-r+c,x,y+h-r)+" c "+P(x,y+r)+" l "+P(x,y+r-c,x+r-c,y,x+r,y)+" c h\n"};
+        if(it.t==="r"||it.t==="s"){let t=Math.max(it.y,s0),b=Math.min(it.y+it.h,e0);if(b-t<=0.2)return;
+          const whole=(t===it.y&&b===it.y+it.h),rd=whole?(it.r||0)*k:0,X=M+it.x*k,Y=PH-M-(b-s0)*k,Wd=it.w*k,Hd=(b-t)*k;
+          if(it.t==="r")st+=cl(it.f)+" rg "+rrp(X,Y,Wd,Hd,rd)+"f\n";
+          else{const bw=it.bw*k;st+=cl(it.c)+" RG "+f2(bw)+" w "+(it.d?"[3 2] 0 d ":"[] 0 d ")+rrp(X+bw/2,Y+bw/2,Wd-bw,Hd-bw,Math.max(0,rd-bw/2))+"S\n"}}
         else{let mid=it.y+it.h/2;if(mid<s0||mid>=e0)return;
-          cx.font=(it.b?"bold ":"")+it.z+"px Helvetica, Arial, sans-serif";let nat=cx.measureText(it.s).width||1,tz=Math.max(55,Math.min(135,it.w/nat*100));
+          cx.font=(it.b?"bold ":"")+it.z+"px Helvetica, Arial, sans-serif";let nat=cx.measureText(it.s).width||1,tz=Math.max(86,Math.min(116,it.w/nat*100));
           st+="BT "+cl(it.c)+" rg /F"+(it.b?2:1)+" "+f2(it.z*k)+" Tf "+f2(tz)+" Tz "+f2(M+it.x*k)+" "+f2(PH-M-(it.y+it.h*0.8-s0)*k)+" Td ("+enc(it.s)+") Tj ET\n"}});
       if(!isGs){cx.font="10px Helvetica, Arial, sans-serif";let pt="Page "+(pi+1)+" of "+pages.length,pw=cx.measureText(pt).width*0.75;
         st+="BT 0.47 0.47 0.47 rg /F1 7.5 Tf 100 Tz "+f2(M)+" 14 Td ("+footL+") Tj ET\nBT 0.47 0.47 0.47 rg /F1 7.5 Tf 100 Tz "+f2(PW-M-pw)+" 14 Td ("+pt+") Tj ET\n"}
