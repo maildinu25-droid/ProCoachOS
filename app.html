@@ -8978,8 +8978,11 @@ async function reportPdfBuild(){
   document.body.appendChild(fr);
   try{
     const D=fr.contentDocument,W=fr.contentWindow;
-    D.open();D.write('<!doctype html><html class="light" style="'+vars+'font-family:'+cs0.fontFamily.replace(/"/g,"'")+'"><head><meta charset="utf-8"><style>'+css+'</style></head><body class="printingReport"><div id="modal" class="modal open"><div id="sheet" class="sheet">'+c.outerHTML+'</div></div></body></html>');D.close();
-    await new Promise(r=>setTimeout(r,350));
+    D.open();D.write('<!doctype html><html class="light" style="'+vars+'font-family:'+cs0.fontFamily.replace(/"/g,"'")+'"><head><meta charset="utf-8"><style>'+css+'</style><style>.report,.report *{font-family:Helvetica,Arial,sans-serif!important;letter-spacing:0!important}.report table.rptT{width:auto!important;min-width:0!important;max-width:100%!important}.report .rptT th,.report .rptT td{padding:4px 9px!important}.report .rptT th:first-child,.report .rptT td:first-child{min-width:26mm}.report .rptTW{overflow:visible!important}</style></head><body class="printingReport"><div id="modal" class="modal open"><div id="sheet" class="sheet">'+c.outerHTML+'</div></div></body></html>');D.close();
+    await new Promise(r=>setTimeout(r,250));
+    /* even type: bucket every size into 4 steps so text reads the same throughout */
+    {const rp=D.querySelector(".report");[rp,...rp.querySelectorAll("*")].forEach(e=>{if(e.closest("svg"))return;const px=parseFloat(W.getComputedStyle(e).fontSize)||12,v=px<=15.5?12:px<=20?14.7:px<=30?17.3:24;e.style.setProperty("font-size",v+"px","important");e.style.setProperty("line-height","1.35","important")})}
+    await new Promise(r=>setTimeout(r,200));
     const live=D.querySelector(".report"),rr=live.getBoundingClientRect(),isGs=live.classList.contains("gs");
     const rgb=s=>{let m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(s||"");if(!m)return null;let a=m[4]===undefined?1:(String(m[4]).endsWith("%")?parseFloat(m[4])/100:parseFloat(m[4]));return [+m[1],+m[2],+m[3],a]};
     const over=c=>c?[0,1,2].map(i=>Math.round(c[i]*c[3]+255*(1-c[3]))):null;
