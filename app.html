@@ -8677,19 +8677,19 @@ function tourTeamHtml(matches,t){
  return `<h2>Team performance · Overall</h2>${tb}<div class="ttl">${tiles.join("")}</div><div class="ttlKey"><span><b class="g"></b><em>Green</em> = our team</span><span><b class="b"></b><em>Blue</em> = opposition</span></div><div class="rptLg" style="margin-top:8px">RR = runs per over. Avg = runs per wicket. Overs = overs faced (For) and bowled (Against). 412/6d = declared at 6 down. Only matches with scores entered count.${note?" "+note:""} <a href="#" class="noPrint" onclick="tourSetBars('${t?t.id:""}');return false">Change score bars (${barOne} / ${barMulti})</a></div>`}
 function tourStatsHtml(matches,names,PL,tour){
  let rows=names.map(n=>{let a=PL.find(x=>sameName(x.name,n));return {n,a,g:tourGames(matches,n,a)}});
- let td=v=>`<td class="n">${v}</td>`,out=tourTeamHtml(matches,tour);
+ let td=v=>`<td class="n">${v}</td>`,tz=v=>(v===0||v==="0")?`<td class="n z">–</td>`:td(v),out=tourTeamHtml(matches,tour);
  let B=rows.filter(r=>r.a&&r.a.inns).sort((x,y)=>y.a.runs-x.a.runs||(y.a.outs?y.a.runs/y.a.outs:9e9)-(x.a.outs?x.a.runs/x.a.outs:9e9));
  if(B.length){
   let inns=B.reduce((t,r)=>Math.max(t,r.a.inns),0),noSum=B.reduce((t,r)=>t+r.a.inns-r.a.outs,0),outs=B.reduce((t,r)=>t+r.a.outs,0),runs=B.reduce((t,r)=>t+r.a.runs,0),balls=B.reduce((t,r)=>t+r.a.balls,0),h=B.reduce((t,r)=>r.a.hs>t.hs||(r.a.hs===t.hs&&r.a.hsNo)?{hs:r.a.hs,no:r.a.hsNo}:t,{hs:-1,no:false}),f=B.reduce((t,r)=>t+r.a.f50,0),f1=B.reduce((t,r)=>t+r.a.f100,0);
-  let body=B.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.inns)}${td(a.inns-a.outs)}${td("<b>"+a.runs+"</b>")}${td(a.hs+(a.hsNo?"*":""))}${td(batAvgText(a))}${td(batSrText(a))}${td(a.f50)}${td(a.f100)}</tr>`}).join("");
-  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(inns)}${td(noSum)}${td(runs)}${td(h.hs+(h.no?"*":""))}${td(batAvgText({runs,outs,inns}))}${td(batSrText({runs,balls}))}${td(f)}${td(f1)}</tr>`;
+  let body=B.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.inns)}${tz(a.inns-a.outs)}${td("<b>"+a.runs+"</b>")}${td(a.hs+(a.hsNo?"*":""))}${td(batAvgText(a))}${td(batSrText(a))}${tz(a.f50)}${tz(a.f100)}</tr>`}).join("");
+  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(inns)}${tz(noSum)}${td(runs)}${td(h.hs+(h.no?"*":""))}${td(batAvgText({runs,outs,inns}))}${td(batSrText({runs,balls}))}${tz(f)}${tz(f1)}</tr>`;
   out+=`<h2>Player performance · Batting</h2>${tourTbl(["Player","M","Inn","NO","Runs","HS","Avg","SR","50s","100s"],body,tot,620)}`}
  let W=rows.filter(r=>r.a&&r.a.bowlInns).sort((x,y)=>y.a.w-x.a.w||(x.a.ob&&y.a.ob?x.a.rc/x.a.ob-y.a.rc/y.a.ob:0));
  if(W.length){
   let ob=W.reduce((t,r)=>t+r.a.ob,0),rc=W.reduce((t,r)=>t+r.a.rc,0),w=W.reduce((t,r)=>t+r.a.w,0),best=W.reduce((t,r)=>(r.a.bw>t.bw||(r.a.bw===t.bw&&r.a.br<t.br))?{bw:r.a.bw,br:r.a.br}:t,{bw:-1,br:0});
   let avg=(x,y)=>y?(x/y).toFixed(1):"–";
-  let body=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.bowlInns)}${td(ballsToOv(a.ob))}${td(a.md||0)}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}${td(a.f5w||0)}</tr>`}).join("");
-  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(W.reduce((t,r)=>Math.max(t,r.a.bowlInns),0))}${td(ballsToOv(ob))}${td(W.reduce((t,r)=>t+(r.a.md||0),0))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}${td(W.reduce((t,r)=>t+(r.a.f5w||0),0))}</tr>`;
+  let body=W.map(r=>{let a=r.a;return `<tr><td><b>${esc(r.n)}</b></td>${td(r.g||"—")}${td(a.bowlInns)}${td(ballsToOv(a.ob))}${tz(a.md||0)}${td(a.rc)}${td("<b>"+a.w+"</b>")}${td(a.bw>=0?a.bw+"/"+a.br:"–")}${td(avg(a.rc,a.w))}${td(econText(a))}${tz(a.f5w||0)}</tr>`}).join("");
+  let tot=`<tr class="tot"><td><b>Squad</b></td>${td(matches.length)}${td(W.reduce((t,r)=>Math.max(t,r.a.bowlInns),0))}${td(ballsToOv(ob))}${tz(W.reduce((t,r)=>t+(r.a.md||0),0))}${td(rc)}${td(w)}${td(best.bw>=0?best.bw+"/"+best.br:"–")}${td(avg(rc,w))}${td(econText({rc,ob}))}${tz(W.reduce((t,r)=>t+(r.a.f5w||0),0))}</tr>`;
   out+=`<h2>Bowling</h2>${tourTbl(["Player","M","Inn","O","Mdns","R","W","Best","Avg","Econ","5W"],body,tot,680)}`}
  if(out)out+=`<div class="muted" style="font-size:12px;margin-top:4px">Worked out from the batting, bowling and fielding entries in each match review.</div>`;
  return out}
