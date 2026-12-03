@@ -165,7 +165,7 @@ input[type=range]{accent-color:var(--g);width:100%;height:6px;padding:0;backgrou
 @media(max-width:700px){.homeRow,.todayGrid{grid-template-columns:1fr}.homeHeader,.homeSection{padding-left:16px;padding-right:16px}}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{position:fixed;z-index:40;left:-260px;top:calc(68px + env(safe-area-inset-top));bottom:0;width:250px;transition:.2s;box-shadow:var(--shadow);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}aside .nav{padding-bottom:140px}aside.open{left:0}.sideOverlay{display:none;position:fixed;inset:calc(68px + env(safe-area-inset-top)) 0 0 0;background:rgba(0,0,0,.5);z-index:39}.sideOverlay.open{display:block}.g4,.g3{grid-template-columns:repeat(2,1fr)}main{padding:17px;padding-bottom:max(160px,calc(120px + env(safe-area-inset-bottom)))}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}}
 @media(max-width:520px){.g4,.g3,.g2{grid-template-columns:1fr}.hero h1{font-size:var(--fs-7)}.card{padding:16px}.brand small{display:none}.brand{font-size:18px}#profileBadge{max-width:110px}}
-@page{size:A4 portrait;margin:10mm}
+@page{size:A4 portrait;margin:10mm}@media print{h2{break-after:avoid;page-break-after:avoid}.card,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptT tr{break-inside:avoid;page-break-inside:avoid}.rptT thead{display:table-header-group}}
 .msdBtn{width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--card2,#0f1b2a);color:inherit;border:1px solid var(--line,#26364a);border-radius:12px;padding:12px 14px;font:inherit;cursor:pointer;text-align:left}
 .msdPanel{margin-top:6px;border:1px solid var(--line,#26364a);border-radius:12px;background:var(--card,#0b1623);max-height:min(65vh,460px);overflow:auto;padding:6px 10px}
 .msdTop{padding:6px 0 4px;min-width:0;max-width:100%}.msd,.msdPanel{min-width:0;max-width:100%}.msdPanel{overflow-x:hidden}.msdSearch{width:100%;margin-bottom:6px}.msdTabs{display:flex;gap:6px;flex-wrap:wrap}.msdTabs button{background:none;border:1px solid var(--line,#26364a);color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:var(--fs-2);cursor:pointer}.msdTabs button.on{background:var(--g,#10b981);border-color:var(--g,#10b981);color:#fff}.msdRecent{max-width:100%;margin-top:6px;display:flex;flex-wrap:nowrap;gap:4px;align-items:center;overflow-x:auto;white-space:nowrap;padding-bottom:2px}.msdRecent .tag{flex:none}details.msdGroup>summary{cursor:pointer}.msdGc{font-weight:400;text-transform:none;letter-spacing:0}
@@ -8263,13 +8263,17 @@ function rptAttendance(roster,sessions){
 function rptCoverData(o){
  let ms=o.matches||[],M=rptMetrics(ms),T=M.T,P=M.P,out={lines:[],next:[],headline:""};
  let pc=x=>Math.round(x)+"%";
- if(T.decided)out.headline=`Win rate ${pc(T.wins/T.decided*100)} from ${T.decided} match${T.decided!==1?"es":""}`;
+ let tourDraw=!!o.tour&&T.draws>0,leads=0,leadN=0;
+ if(tourDraw){ms.forEach(m=>{let l=tourFirstLead(m);if(l!==null){leadN++;if(l>0)leads++}})}
+ if(tourDraw)out.headline=`Record: W ${T.wins} · D ${T.draws} · L ${T.losses}`+(leadN?` · ${leads} first-innings lead${leads===1?"":"s"}`:"");
+ else if(T.decided)out.headline=`Win rate ${pc(T.wins/T.decided*100)} from ${T.decided} match${T.decided!==1?"es":""}`;
  else if(ms.length)out.headline=`${ms.length} match${ms.length!==1?"es":""} played`;
  else if((o.sessions||[]).length){let h=o.sessions.reduce((a,s)=>a+(+s.duration||0),0)/60;out.headline=`${o.sessions.length} session${o.sessions.length!==1?"s":""} · ${h.toFixed(1)} hours`}
  else out.headline="No matches or sessions in this period";
- if(T.bfN&&T.chN)out.lines.push(`Won ${T.bfW} of ${T.bfN} batting first and ${T.chW} of ${T.chN} chasing.`);
- if(T.scoredN){out.lines.push(`Averaged ${(T.forRuns/T.scoredN).toFixed(0)} runs for and ${(T.againstRuns/T.scoredN).toFixed(0)} against per match`+((M.rrFor!=null&&M.rrAg!=null)?` (run rate ${M.rrFor.toFixed(2)} vs ${M.rrAg.toFixed(2)}).`:"."))}
- if(M.catchPct!=null&&(T.taken+T.missed)>=3)out.lines.push(`Catch rate ${pc(M.catchPct)} (${T.taken} of ${T.taken+T.missed} chances).`);
+ if(tourDraw){let dsc=bf=>{let a=ms.filter(m=>matchBattedFirst(m)===bf),c={Win:0,Draw:0,Loss:0};a.forEach(m=>{let k=matchResultOutcome(m);if(c[k]!==undefined)c[k]++});let p=[c.Win?c.Win+" won":"",c.Draw?c.Draw+" drawn":"",c.Loss?c.Loss+" lost":""].filter(Boolean);return a.length&&p.length?p.join(", "):null},b1=dsc(true),b2=dsc(false),pt=[];if(b1)pt.push("Batting first: "+b1+".");if(b2)pt.push("Chasing: "+b2+".");if(leadN)pt.push(`Led on first innings in ${leads} of ${leadN}.`);if(pt.length)out.lines.push(pt.join(" "))}
+ else if(T.bfN&&T.chN)out.lines.push(`Won ${T.bfW} of ${T.bfN} batting first and ${T.chW} of ${T.chN} chasing.`);
+ if(T.scoredN){out.lines.push(`Averaged ${(T.forRuns/T.scoredN).toFixed(0)} runs for and ${(T.againstRuns/T.scoredN).toFixed(0)} against per match`+((o.tour&&ms.some(m=>tourInnings(m).multi))?" (both innings)":"")+((M.rrFor!=null&&M.rrAg!=null)?` (run rate ${M.rrFor.toFixed(2)} vs ${M.rrAg.toFixed(2)}).`:"."))}
+ if(!o.tour&&M.catchPct!=null&&(T.taken+T.missed)>=3)out.lines.push(`Catch rate ${pc(M.catchPct)} (${T.taken} of ${T.taken+T.missed} chances).`);
  let tr=rptTrendRows(ms).filter(r=>/▲|▼/.test(r[1]));
  if(tr.length&&o.keepTrend)out.lines.push(`${tr[0][0]}: ${tr[0][1]} across the period.`);
  let att=rptAttendance(o.roster,o.sessions);
@@ -8294,7 +8298,7 @@ function campPathwayHtml(roster){
  let rows=[];roster.forEach(p=>{let hits=[];camps.forEach(c=>{let v=c.review[p.name];if(v&&(v.rec||v.r))hits.push(`${esc(c.name)}: ${v.rec==="in"?"In":v.rec==="maybe"?"Maybe":v.rec==="out"?"Out":"Reviewed"}${v.r?" ("+v.r+"/5)":""}`)});if(hits.length)rows.push({p,hits})});
  if(!rows.length)return "";
  let sel=rows.filter(r=>camps.some(c=>c.review[r.p.name]&&c.review[r.p.name].rec==="in")).length;
- return `<h2>Camp Pathway</h2><div class="card"><div class="muted" style="margin-bottom:6px">${rows.length} of ${roster.length} players were reviewed at a camp; ${sel} selected (In) at least once.</div>${sel?`<div>Selected at least once: ${rows.filter(r=>camps.some(c=>c.review[r.p.name]&&c.review[r.p.name].rec==="in")).map(r=>esc(r.p.name)).join(", ")}</div>`:""}</div>`}
+ return `<h2>Camp Pathway</h2><div class="card"><div class="muted" style="margin-bottom:6px">${rows.length} of ${roster.length} reviewed · ${sel} selected at a camp at least once.</div>${sel?`<div>Selected at least once: ${(()=>{let nm=rows.filter(r=>camps.some(c=>c.review[r.p.name]&&c.review[r.p.name].rec==="in")).map(r=>esc(r.p.name));return nm.length>8?nm.slice(0,8).join(", ")+" +"+(nm.length-8)+" more":nm.join(", ")})()}</div>`:""}</div>`}
 function playerSkillSeries(aa){
  let sk=[];Object.keys(skillSets).forEach(d=>{allSkillsFor(d).forEach((name,i)=>{
   let ser=aa.filter(a=>assessmentDisciplines(a).includes(d)&&a.ratings&&Array.isArray(a.ratings[d])).map(a=>Number(a.ratings[d][i])).filter(v=>Number.isFinite(v)&&v>0);
@@ -8688,6 +8692,78 @@ function tourStatsHtml(matches,names,PL,tour){
   out+=`<h2>Bowling</h2>${tourTbl(["Player","M","Inn","O","Mdns","R","W","Best","Avg","Econ","5W"],body,tot)}`}
  if(out)out+=`<div class="muted" style="font-size:12px;margin-top:4px">Worked out from the batting, bowling and fielding entries in each match review.</div>`;
  return out}
+/* ===== Report improvements + analytics (tournament) ===== */
+function tourFirstLead(m){let X=tourInnings(m);if(!X.multi)return null;let a=X.list.find(i=>i.ours),b=X.list.find(i=>!i.ours);if(!a||!b)return null;return a.r>b.r?1:a.r<b.r?-1:0}
+function matchDateShort(m){let mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],p=d=>{let x=String(d||"").split("-");return x.length>=3?{d:+x[2],m:+x[1]-1}:null},a=p(m.date),b=m.endDate&&m.endDate>(m.date||"")?p(m.endDate):null;if(!a)return esc(fmtDate(m.date)||"?");if(!b)return a.d+" "+mo[a.m];return a.m===b.m?a.d+"–"+b.d+" "+mo[a.m]:a.d+" "+mo[a.m]+" – "+b.d+" "+mo[b.m]}
+function tourScoreLines(m){let X=tourInnings(m);if(!X.multi||!X.list.length)return null;let f=i=>i.r+(i.w!=null&&i.w<10?"/"+i.w:"")+(i.dec?"d":""),our=X.list.filter(i=>i.ours).map(f).join(" & "),op=X.list.filter(i=>!i.ours).map(f).join(" & ");return `<div>${esc(m.team||"Us")} ${our||"—"}</div><div>${esc(m.opp||"Opposition")} ${op||"—"}</div>`}
+function tourResultText(m){let oc=matchResultOutcome(m),ld=tourFirstLead(m);if(oc==="Draw"&&ld!==null)return "Draw · "+(ld>0?"led":ld<0?"trailed":"level")+" on 1st innings";return m.result||"—"}
+function anNote(n,what){return `<div class="muted" style="font-size:12px;margin:-2px 0 6px">Based on ${n} ${what||"match"}${n===1?"":(what?"":"es")}.</div>`}
+function anNone(t){return `<div class="card muted" style="font-size:13px">Not enough data yet. ${t}</div>`}
+function anTbl(cols,rows){return `<div class="rptTW"><table class="rptT" style="min-width:0"><tr>${cols.map((c,i)=>`<th class="${i?"n":""}">${c}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>i?`<td class="n">${v}</td>`:`<td><b>${v}</b></td>`).join("")}</tr>`).join("")}</table></div>`}
+function anTag(t,c){let col={g:"#10b981",y:"#b8860b",r:"#d64545",m:"#6b7a74"}[c||"m"];return `<span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:${col};border:1px solid ${col};border-radius:10px;padding:1px 7px;white-space:nowrap">${t}</span>`}
+function anMed(a){a=a.slice().sort((x,y)=>x-y);let n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):0}
+function anTeamInsights(matches){
+ let out="",ms=matches.filter(m=>matchTotals(m)),n=ms.length;
+ /* Result drivers */
+ {let h=`<h2>Result drivers</h2>`;
+  if(n<3)out+=h+anNone("Needs 3 matches with scores.");
+  else{
+   let rows=ms.map(m=>{let X=tourInnings(m),o=X.list.filter(i=>i.ours).map(i=>i.r),p=X.list.filter(i=>!i.ours).map(i=>i.r),t=matchTotals(m),ld=tourFirstLead(m),oc=matchResultOutcome(m);
+    return {our:o.length?Math.max(...o):t.fr,opp:p.length?Math.max(...p):t.ar,good:ld!==null?ld>0:oc==="Win",oc}});
+   let multi=ms.some(m=>tourInnings(m).multi),word=multi?"led on first innings":"won",r50=x=>Math.max(50,Math.round(x/50)*50),
+    to=r50(anMed(rows.map(r=>r.our))),tp=r50(anMed(rows.map(r=>r.opp))),A=rows.filter(r=>r.our>=to),B=rows.filter(r=>r.opp>=tp);
+   let outc=a=>{let w=a.filter(r=>r.oc==="Win").length,d=a.filter(r=>r.oc==="Draw").length,l=a.filter(r=>r.oc==="Loss").length;return [w?w+" won":"",d?d+" drawn":"",l?l+" lost":""].filter(Boolean).join(" · ")||"no result"};
+   let L=[`When we scored ${to}+ (${A.length} match${A.length===1?"":"es"}): ${word} ${A.filter(r=>r.good).length} of ${A.length}.`,`When the opposition scored ${tp}+ (${B.length} match${B.length===1?"":"es"}): ${outc(B)}.`];
+   let rest=rows.filter(r=>r.our<to);if(rest.length)L.push(`When we scored under ${to} (${rest.length}): ${word} ${rest.filter(r=>r.good).length} of ${rest.length}.`);
+   let ra=A.length?A.filter(r=>r.good).length/A.length:0,rb=rest.length?rest.filter(r=>r.good).length/rest.length:0,read=A.length&&rest.length&&ra>rb?`Reaching ${to} is the clearest route to a good start.`:(B.length&&B.every(r=>r.oc==="Draw")?`Big opposition totals have led to draws, so batting time matters.`:"");
+   out+=h+anNote(n)+`<div class="card" style="line-height:1.7">${L.join("<br>")}${read?`<div style="margin-top:6px"><b>Read-out:</b> ${read}</div>`:""}</div>`}}
+ /* Batting depth */
+ {let h=`<h2>Batting depth</h2>`,b=[0,0,0],tot=0,gr={};
+  matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let k=m.id+"|"+(r.inn||1);(gr[k]=gr[k]||[]).push(+r.runs||0)}));
+  Object.values(gr).forEach(a=>a.forEach((v,i)=>{b[i<3?0:i<7?1:2]+=v;tot+=v}));
+  if(tot<60)out+=h+anNone("Needs batting scorecards.");
+  else{let p=b.map(v=>Math.round(v*100/tot)),cols=["#10b981","#3b82f6","#b8860b"],lab=["Top 3","No. 4–7","No. 8–11"];
+   out+=h+anNote(matches.filter(m=>(m.battingReview||[]).length).length)+`<div class="card"><div style="display:flex;height:18px;border-radius:9px;overflow:hidden">${p.map((v,i)=>`<i style="width:${Math.max(v,0)}%;background:${cols[i]}"></i>`).join("")}</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px">${p.map((v,i)=>`<span><b style="color:${cols[i]}">${v}%</b> ${lab[i]}</span>`).join("")}</div><div class="muted" style="font-size:12px;margin-top:6px">${p[0]>=65?"Runs lean heavily on the top three.":p[2]<8?"The tail adds very little.":"Runs are shared fairly across the order."} Uses the order batters were entered in the scorecard.</div></div>`}}
+ /* Start conversion */
+ {let h=`<h2>Start conversion</h2>`,i30=0,i50=0,i100=0,gone={};
+  matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let v=+r.runs||0;if(v>=30)i30++;if(v>=50)i50++;if(v>=100)i100++;if(v>=30&&v<50&&isOutText(r.dismissal)){let k=nameKey(r.name);gone[k]=gone[k]||{n:r.name,c:0};gone[k].c++}}));
+  if(i30<3)out+=h+anNone("Needs a few innings of 30 or more.");
+  else{let g=Object.values(gone).sort((a,b)=>b.c-a.c).slice(0,3),pc=(a,b)=>b?Math.round(a*100/b)+"%":"0%";
+   out+=h+anNote(matches.filter(m=>(m.battingReview||[]).length).length)+`<div class="card" style="line-height:1.7">Reached 30: <b>${i30}</b> → went on to 50: <b>${i50}</b> (${pc(i50,i30)}) → 100: <b>${i100}</b><br>${g.length?`Got out between 30 and 49: ${g.map(x=>esc(x.n)+(x.c>1?" ×"+x.c:"")).join(", ")}`:`<span class="muted">Nobody was dismissed between 30 and 49.</span>`}</div>`}}
+ /* Tournament trend */
+ {let h=`<h2>Tournament trend</h2>`,s=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),k=Math.floor(s.length/2);
+  if(s.length<3||k<1)out+=h+anNone("Needs 3 or more matches.");
+  else{let a=rptMetrics(s.slice(0,k)),b=rptMetrics(s.slice(-k)),r2=x=>x.toFixed(2),r0=x=>Math.round(x)+"%",rows=[["Run rate",rptArrow(a.rrFor,b.rrFor,true,r2)],["Batting average",rptArrow(a.batAvg,b.batAvg,true)],["Economy",rptArrow(a.econ,b.econ,false,r2)],["Catch rate",rptArrow(a.catchPct,b.catchPct,true,r0)]].filter(r=>r[1]);
+   out+=h+anNote(s.length)+(rows.length?`<div class="card" style="line-height:1.8">${rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}<div class="muted" style="font-size:12px;margin-top:4px">First ${k} match${k===1?"":"es"} compared with the latest ${k}.</div></div>`:anNone("Needs scores or scorecards."))}}
+ return out}
+function anPlayerInsights(matches,PL,T){
+ let out="",ms=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+ /* Form */
+ {let h=`<h2>Player form</h2>`,by={};
+  ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let k=nameKey(r.name);(by[k]=by[k]||{n:r.name,a:[]}).a.push(+r.runs||0)}));
+  let rows=Object.values(by).filter(x=>x.a.length>=3).map(x=>{let a=x.a,k=a.length>=6?5:3,rec=a.slice(-k),ra=rec.reduce((s,v)=>s+v,0)/k,oa=a.reduce((s,v)=>s+v,0)/a.length,ref=oa||1,tag=ra>=oa*1.15&&ra>0?["IN FORM","g"]:ra<=oa*0.85?["FADING","r"]:["STEADY","m"];return {n:x.n,k,ra,oa,tag}}).sort((a,b)=>b.ra-a.ra);
+  if(!rows.length)out+=h+anNone("Needs 3 or more innings per batter.");
+  else out+=h+anNote(ms.length)+anTbl(["Player","Recent","Overall","Form"],rows.map(r=>[esc(r.n),r.ra.toFixed(1)+` <span class="muted">(last ${r.k})</span>`,r.oa.toFixed(1),anTag(r.tag[0],r.tag[1])]))+`<div class="muted" style="font-size:12px;margin-top:4px">Runs per innings. In form or fading means 15% above or below the batter's own average.</div>`}
+ /* How batters get out */
+ {let h=`<h2>How batters get out</h2>`,by={},kind=d=>{d=String(d||"").toLowerCase();return /lbw/.test(d)?"LBW":/run ?out/.test(d)?"Run out":/stump/.test(d)?"Stumped":/hit wicket/.test(d)?"Hit wicket":/^c\s|caught|\bct\b|c&b|c & b/.test(d)?"Caught":/^b\s|bowled/.test(d)?"Bowled":"Other"},foc={LBW:"Play straighter and get forward to the pitch of the ball.",Bowled:"Tighten defence and watch the ball onto the bat.","Caught":"Shot selection: keep the ball down against good lengths.","Run out":"Calling and running between the wickets.",Stumped:"Footwork against spin.","Hit wicket":"Balance and room at the crease."};
+  matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name||!isOutText(r.dismissal))return;let k=nameKey(r.name),q=(by[k]=by[k]||{n:r.name,t:0,c:{}});q.t++;let d=kind(r.dismissal);q.c[d]=(q.c[d]||0)+1}));
+  let rows=Object.values(by).filter(x=>x.t>=2).map(x=>{let e=Object.entries(x.c).sort((a,b)=>b[1]-a[1])[0];return {n:x.n,t:x.t,k:e[0],c:e[1]}}).filter(x=>x.c>=2&&x.k!=="Other").sort((a,b)=>b.c-a.c);
+  if(!rows.length)out+=h+anNone("Needs batters dismissed 2 or more times the same way.");
+  else out+=h+anNote(matches.filter(m=>(m.battingReview||[]).length).length)+anTbl(["Player","Out","Most common","Focus"],rows.map(r=>[esc(r.n),r.t,`${r.k} ×${r.c}`,`<span style="font-weight:400;font-size:11.5px;text-align:left;display:block">${foc[r.k]}</span>`]))}
+ /* Bowler profiles */
+ {let h=`<h2>Bowler profiles</h2>`,tE=T.ob?T.rc*6/T.ob:null,tS=T.wkts?T.ob/T.wkts:null;
+  let B=PL.filter(p=>p.ob>=12&&p.bowlInns).map(p=>{let ec=p.rc*6/p.ob,sr=p.w?p.ob/p.w:null,av=p.w?p.rc/p.w:null,md=(p.md||0)*6*100/p.ob,pr=tE&&ec<=tE*0.9,st=tS&&sr&&sr<=tS*0.85,ex=tE&&ec>=tE*1.15,tag=pr&&st?["ALL-ROUND","g"]:st?["STRIKE","g"]:pr?["PRESSURE","g"]:ex?["EXPENSIVE","r"]:["STEADY","m"];return {p,ec,sr,av,md,tag}}).sort((a,b)=>a.ec-b.ec);
+  if(B.length<2)out+=h+anNone("Needs 2 bowlers with at least 2 overs each.");
+  else out+=h+anNote(matches.filter(m=>(m.bowlingReview||[]).length).length)+anTbl(["Bowler","Econ","Avg","SR","Mdn %","Type"],B.map(x=>[esc(x.p.name),x.ec.toFixed(2),x.av!=null?x.av.toFixed(1):"–",x.sr!=null?x.sr.toFixed(0):"–",Math.round(x.md)+"%",anTag(x.tag[0],x.tag[1])]))+`<div class="muted" style="font-size:12px;margin-top:4px">SR is balls per wicket. Mdn % is the share of overs that were maidens. Pressure means economy 10% better than the team's, strike means a wicket quicker than the team's.</div>`}
+ /* All-rounder value */
+ {let h=`<h2>All-rounder value</h2>`,A=PL.filter(p=>p.runs>0&&p.w>0).map(p=>({p,v:p.runs/30+p.w*0.6})).sort((a,b)=>b.v-a.v).slice(0,6);
+  if(!A.length)out+=h+anNone("Needs players who both batted and took wickets.");
+  else out+=h+anNote(matches.length)+anTbl(["Player","Runs","Wkts","Value"],A.map(x=>[esc(x.p.name),x.p.runs,x.p.w,x.v.toFixed(1)]))+`<div class="muted" style="font-size:12px;margin-top:4px">Value = runs ÷ 30 + wickets × 0.6, so a wicket counts about the same as 20 runs.</div>`}
+ return out}
+function anFieldingReliability(matches,PL){
+ let h=`<h2>Fielding reliability</h2>`,R=PL.filter(p=>p.ct+p.dr>=2).map(p=>{let r=p.ct/(p.ct+p.dr)*100;return {p,r,tag:r>=85?["SAFE","g"]:r>=65?["OK","y"]:["DROPS","r"]}}).sort((a,b)=>b.r-a.r||b.p.ct-a.p.ct);
+ if(R.length<2)return h+anNone("Needs 2 fielders with at least 2 catching chances.");
+ return h+anNote(matches.length)+anTbl(["Player","Caught","Dropped","Catch %","Rating"],R.map(x=>[esc(x.p.name),x.p.ct,x.p.dr,Math.round(x.r)+"%",anTag(x.tag[0],x.tag[1])]))+`<div class="muted" style="font-size:12px;margin-top:4px">Catch % = catches ÷ (catches + drops).</div>`}
 function buildTournamentReport(forceId){
  let tid=forceId||document.getElementById("reportTournament").value;
  let t=db.tournaments.find(x=>x.id===tid);if(!t)return;
@@ -8695,7 +8771,7 @@ function buildTournamentReport(forceId){
  let A=matchStatsAgg(matches),T=A.T,PL=A.players;
  let wins=T.wins,losses=T.losses,draws=T.draws,dec=T.decided;
  let sqPl=(t.squadPlayerIds||[]).map(id=>db.players.find(p=>p.id===id)).filter(Boolean);
- {let o={label:"Tournament: "+t.name,period:(t.startDate||t.endDate)?(fmtDate(t.startDate)||"?")+" → "+(fmtDate(t.endDate)||"?"):"",matches,sessions:[],roster:sqPl,keepTrend:1};setReportExtras(reportCoverHtml(o),reportNextHtml(o))}
+ {let o={label:"Tournament: "+t.name,period:(t.startDate||t.endDate)?(fmtDate(t.startDate)||"?")+" → "+(fmtDate(t.endDate)||"?"):"",matches,sessions:[],roster:sqPl,keepTrend:1,tour:1};setReportExtras(reportCoverHtml(o),reportNextHtml(o))}
  /* fixtures not yet played */
  let upcoming=(t.fixtures||[]).filter(f=>!matches.some(m=>m.date===f.date)).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
  /* strip */
@@ -8717,18 +8793,17 @@ function buildTournamentReport(forceId){
  if(pot)aw.push(["Player of the tournament",pot.name,"Coach's pick"]);
  let awHtml=aw.length?`<h2>Awards</h2><div class="trAw">${aw.map(([k,n,s])=>`<div><small>${esc(k)}</small><b>${esc(n)}</b><span class="muted">${esc(s)}</span></div>`).join("")}</div>`:"";
  /* match log */
- let rowsHtml=matches.map(m=>{let oc=matchResultOutcome(m),rc=oc==="Win"?"w":oc==="Loss"?"l":"u";return `<tr><td>${esc(matchDateStr(m))}</td><td>vs ${esc(m.opp||"Opposition")}${m.stage?`<div class="muted">${esc(m.stage)}</div>`:""}</td><td class="trRes ${rc}">${esc(m.result||"—")}</td><td>${matchScoreText(m)||"—"}</td><td>${tourMatchStars(m)||"—"}</td></tr>`}).join("")
-  +upcoming.map(f=>`<tr><td>${esc(fmtDate(f.date)||"?")}</td><td>vs ${esc(f.opponent||"Opposition")}</td><td class="trRes u">Upcoming</td><td>—</td><td>${f.venue?esc(f.venue):"—"}</td></tr>`).join("");
+ let rowsHtml=matches.map(m=>{let oc=matchResultOutcome(m),rc=oc==="Win"?"w":oc==="Loss"?"l":"u";return `<tr><td>${esc(matchDateShort(m))}</td><td>vs ${esc(m.opp||"Opposition")}${m.stage?`<div class="muted">${esc(m.stage)}</div>`:""}</td><td class="trRes ${rc}">${esc(tourResultText(m))}</td><td>${tourScoreLines(m)||matchScoreText(m)||"—"}</td><td>${tourMatchStars(m)||"—"}</td></tr>`}).join("")
+  +upcoming.map(f=>`<tr style="opacity:.6"><td>${esc(matchDateShort({date:f.date}))}</td><td>vs ${esc(f.opponent||"Opposition")}</td><td class="trRes u">Upcoming</td><td>—</td><td>${f.venue?esc(f.venue):"—"}</td></tr>`).join("");
  let logHtml=`<h2>Match log</h2>${rowsHtml?`<div class="rptTW"><table class="rptT" style="min-width:0"><tr><th>Date</th><th>Opposition</th><th>Result</th><th>Score</th><th>Stars</th></tr>${rowsHtml}</table></div>`:empty("No matches linked to this tournament yet.")}`;
  /* team trends */
- let boxes="";
+ let boxes="",anyMulti=false;
  if(matches.length){
-  let avgR=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null,bfR=[],chR=[],bfM=0,chM=0,anyMulti=false;
+  let avgR=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null,bfR=[],chR=[],bfM=0,chM=0;
   matches.forEach(m=>{let tt=matchTotals(m),b=matchBattedFirst(m);if(!tt||b===null)return;let X=tourInnings(m),oi=X.list.filter(i=>i.ours).map(i=>i.r);if(X.multi)anyMulti=true;if(!oi.length)oi=[tt.fr];(b?bfR:chR).push(...oi);b?bfM++:chM++});
   let bl=[];
   if(bfR.length)bl.push(`Batting first: ${bfM} match${bfM===1?"":"es"}, avg ${avgR(bfR)}${anyMulti?" an innings":""}${T.bfN?` · won ${T.bfW}`:""}`);
   if(chR.length)bl.push(`Chasing: ${chM} match${chM===1?"":"es"}, avg ${avgR(chR)}${anyMulti?" an innings":""}${T.chN?` · won ${T.chW}`:""}`);
-  if(T.hi!==null)bl.push(`Highest total ${T.hi} · lowest ${T.lo}`);
   if(T.hasBat){let ro=PL.reduce((x,q)=>x+q.runs,0),ou=PL.reduce((x,q)=>x+q.outs,0),ba=PL.reduce((x,q)=>x+q.balls,0),f5=PL.reduce((x,q)=>x+q.f50,0),f1=PL.reduce((x,q)=>x+q.f100,0);
    bl.push(`Batting average ${ou?(ro/ou).toFixed(1):"n/o"}${ba?` · strike rate ${(ro*100/ba).toFixed(0)}`:""}`);
    if(f5||f1)bl.push(`${f5} fifties${f1?` · ${f1} hundreds`:""}`);
@@ -8737,7 +8812,7 @@ function buildTournamentReport(forceId){
   let bw=[];
   if(T.hasBowl){bw.push(`Wickets: ${T.wkts}`);let bb=PL.filter(p=>p.bw>=0&&p.bowlInns).sort((a,b)=>b.bw-a.bw||a.br-b.br)[0];if(bb&&bb.bw>0)bw.push(`Best figures: ${esc(bb.name)} ${bb.bw}/${bb.br}`)}
   let bx=(ttl,sub,L)=>L.length?`<div class="csBx"><div class="csBh"><span>${ttl}</span><span class="muted">${sub}</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${L.join("<br>")}</div></div>`:"";
-  boxes=bx("Batting",T.scoredN?`${Math.round(T.forRuns/T.scoredN)} a match`:(T.hasBat?`${Math.round(PL.reduce((x,q)=>x+q.runs,0)/matches.length)} a match`:""),bl)+bx("Bowling",T.hasBowl&&T.ob?`econ ${(T.rc*6/T.ob).toFixed(2)}`:"",bw);
+  boxes=bx("Batting",T.scoredN?`${Math.round(T.forRuns/T.scoredN)} per match${anyMulti?" · 2 inns":""}`:(T.hasBat?`${Math.round(PL.reduce((x,q)=>x+q.runs,0)/matches.length)} a match`:""),bl)+bx("Bowling",T.hasBowl&&T.ob?`econ ${(T.rc*6/T.ob).toFixed(2)}`:"",bw);
  }
  let trends=boxes?`<h2>Team trends</h2><div class="csG2">${boxes}</div>`:"";
  /* fielding */
@@ -8746,7 +8821,7 @@ function buildTournamentReport(forceId){
  let fHtml="";
  if(fTaken+fMiss+fRo+fMf+fMro+fSt+fMst>0){
   let rate=(fTaken+fMiss)?Math.round(fTaken/(fTaken+fMiss)*100)+"%":"—",drops=matches.map(m=>({m,n:(+m.missed||0)||(m.fieldingReview||[]).reduce((a,r)=>a+(+r.drops||0),0)})).filter(x=>x.n>0);
-  fHtml=`<h2>Fielding</h2><div class="csG2"><div class="csBx"><div class="csBh"><span>Team fielding</span><span class="muted">${matches.length} match${matches.length===1?"":"es"}</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">Catches taken: ${fTaken} · missed: ${fMiss}<br>Catch rate: ${rate}<br>Run-outs: ${fldConv(fRo,fMro)}${(fSt||fMst)?"<br>Stumpings: "+fldConv(fSt,fMst):""}<br>Misfields: ${fMf}</div></div>${drops.length?`<div class="csBx"><div class="csBh"><span>Dropped catches</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${drops.map(x=>`vs ${esc(x.m.opp||"Opposition")}: ${x.n}`).join("<br>")}</div></div>`:""}</div>${tourFieldingTableHtml(PL)}`;
+  fHtml=`<h2>Fielding</h2><div class="csG2"><div class="csBx"><div class="csBh"><span>Team fielding</span><span class="muted">${matches.length} match${matches.length===1?"":"es"}</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">Catches taken: ${fTaken} · missed: ${fMiss} (${rate})<br>Run-outs: ${fldConv(fRo,fMro)}${(fSt||fMst)?"<br>Stumpings: "+fldConv(fSt,fMst):""}<br>Misfields: ${fMf}</div></div>${drops.length?`<div class="csBx"><div class="csBh"><span>Dropped catches</span></div><div style="padding:6px 12px;line-height:1.7;font-size:var(--fs-3)">${drops.map(x=>`vs ${esc(x.m.opp||"Opposition")}: ${x.n}`).join("<br>")}</div></div>`:""}</div>${tourFieldingTableHtml(PL)}`;
  }
  /* player table */
  let names=[];sqPl.forEach(p=>names.push(p.name));PL.forEach(p=>{if(!names.some(n=>sameName(n,p.name)))names.push(p.name)});
@@ -8778,7 +8853,7 @@ function buildTournamentReport(forceId){
  let notes=t.notes?`<h2>Notes</h2><div class="card"><p>${esc(t.notes)}</p></div>`:"";
  let squadOnly=(!rowsP.length&&sqPl.length)?`<h2>Squad</h2><div class="card"><p>${sqPl.map(p=>esc(p.name)).join(", ")}</p></div>`:"";
  reportShell(`Tournament Report — ${esc(t.name)}`,`${(t.startDate||t.endDate)?esc(fmtDate(t.startDate)||"?")+" → "+esc(fmtDate(t.endDate)||"?")+" · ":""}${matches.length} match${matches.length!==1?"es":""}`,
-  `${head}${awHtml}${logHtml}${trends}${pHtml}${fHtml}${dHtml}${pathHtml}${lHtml}${notes}${selectionNotesHtml(t)}${squadOnly}`);
+  `${head}${awHtml}${logHtml}${trends}${matches.length?anTeamInsights(matches):""}${pHtml}${matches.length?anPlayerInsights(matches,PL,T):""}${fHtml}${matches.length?anFieldingReliability(matches,PL):""}${dHtml}${pathHtml}${lHtml}${notes}${selectionNotesHtml(t)}${squadOnly}${matches.length?`<div class="muted" style="font-size:12px;margin-top:10px">Figures count only matches with scores entered. Upcoming fixtures are listed for reference.</div>`:""}`);
 }
 function seasonAnalyticsReport(){
  if(!db.seasons.length){alert("Add a season first (Teams & Seasons).");return}
@@ -8944,6 +9019,7 @@ function reports(){
   </div>
  </div></div></details>`}
 function printReport(){
+  try{rptApplyLayout()}catch(e){}
   try{
    let st=document.getElementById("pgFootStyle");if(!st){st=document.createElement("style");st.id="pgFootStyle";document.head.appendChild(st)}
    if(document.querySelector("#sheet .report.gs"))st.textContent="";
@@ -8965,10 +9041,11 @@ function pdfCssText(){
         if(/\bprint\b/.test(c)){for(const r2 of r.cssRules)if(r2.type===1)out.push(r2.cssText)}else out.push(r.cssText)}
       else if(r.type===6)continue;else out.push(r.cssText)}}
   return out.join("\n")}
-async function reportPdfBuild(){
+async function reportPdfBuild(opt){
   const liveDoc=document.querySelector("#sheet .report");if(!liveDoc)return null;
-  const landscape=!!document.getElementById("certPrintStyle"),MM=72/25.4;
-  const PW=landscape?841.89:595.28,PH=landscape?595.28:841.89,M=10*MM,k=0.75;
+  const MM=72/25.4,hasPick=!!liveDoc.querySelector(".rptPick"),LY=hasPick?rptLayoutLoad(rptPrefKey()):null;
+  const landscape=!!document.getElementById("certPrintStyle")||!!(LY&&LY.o==="landscape"),pp=LY?RPT_PAPER[LY.p]:RPT_PAPER.A4;
+  const PW=landscape?pp[1]:pp[0],PH=landscape?pp[0]:pp[1],M=10*MM,k=0.75*(LY?LY.z/100:1);
   const wPx=(PW-2*M)/k,HP=(PH-2*M)/k;
   const css=pdfCssText(),cs0=getComputedStyle(liveDoc);
   let vars="";new Set(css.match(/--[\w-]+/g)||[]).forEach(n=>{let v=cs0.getPropertyValue(n).trim();if(v)vars+=n+":"+v.replace(/"/g,"'")+";"});
@@ -8984,7 +9061,7 @@ async function reportPdfBuild(){
     const live=D.querySelector(".report"),rr=live.getBoundingClientRect(),isGs=live.classList.contains("gs");
     const rgb=s=>{let m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(s||"");if(!m)return null;let a=m[4]===undefined?1:(String(m[4]).endsWith("%")?parseFloat(m[4])/100:parseFloat(m[4]));return [+m[1],+m[2],+m[3],a]};
     const over=c=>c?[0,1,2].map(i=>Math.round(c[i]*c[3]+255*(1-c[3]))):null;
-    const items=[],cands=[],forced=[],cx=document.createElement("canvas").getContext("2d");
+    const items=[],cands=[],forced=[],wholes=[],heads=[],cx=document.createElement("canvas").getContext("2d");
     for(const el of [live,...live.querySelectorAll("*")]){
       if(el.closest("svg"))continue;
       const cs=W.getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")continue;
@@ -9000,9 +9077,10 @@ async function reportPdfBuild(){
         if(uni){let bc=rgb(bcs[0]);if(bc&&bc[3]>0.04)items.push({t:"s",x,y,w:r.width,h:r.height,bw:bws[0],c:over(bc),r:rad,d:bst[0]==="dashed"||bst[0]==="dotted"})}
         else [["Top",0],["Bottom",1],["Left",2],["Right",3]].forEach(([sd,i])=>{let bw=parseFloat(cs["border"+sd+"Width"]);if(bw>0&&cs["border"+sd+"Style"]!=="none"){let bc=rgb(cs["border"+sd+"Color"]);if(bc&&bc[3]>0.04){let f=over(bc);
           if(i===0)items.push({t:"r",x,y,w:r.width,h:bw,f,r:0});else if(i===1)items.push({t:"r",x,y:y+r.height-bw,w:r.width,h:bw,f,r:0});else if(i===2)items.push({t:"r",x,y,w:bw,h:r.height,f,r:rad?0:0});else items.push({t:"r",x:x+r.width-bw,y,w:bw,h:r.height,f,r:0})}}});
-        if(r.height<HP*0.5)cands.push(y+r.height)}
+        if(r.height<HP*0.5){if(el.tagName!=="H2"&&!(el.previousElementSibling&&el.previousElementSibling.tagName==="H2"))cands.push(y+r.height);if((el.matches&&el.matches(".card,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptMast"))||(r.height<HP*0.3&&!/^(TD|TH|TR|TABLE|TBODY|THEAD|BODY|HTML)$/.test(el.tagName)&&((bg&&bg[3]>0.04)||parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderLeftWidth)>0)))wholes.push([y,y+r.height])}}
       if(el.tagName==="H2"){const ps=W.getComputedStyle(el,"::after");if(ps&&ps.content&&ps.content!=="none"&&ps.content!=="normal"){const bgc=rgb(ps.backgroundColor),hh=parseFloat(ps.height)||2;
         if(bgc&&bgc[3]>0.04){const rg2=D.createRange();rg2.selectNodeContents(el);const gx=(parseFloat(cs.columnGap)||10),x0=rg2.getBoundingClientRect().right-rr.left+gx,x1=r.right-rr.left;if(x1-x0>8)items.push({t:"r",x:x0,y:y+r.height/2-hh/2,w:x1-x0,h:hh,f:over(bgc),r:0})}}}
+      if(el.tagName==="TABLE"){const fr0=el.rows&&el.rows[0];if(fr0&&fr0.querySelector("th")){const a=fr0.getBoundingClientRect();heads.push({t0:y,t1:y+r.height,h0:a.top-rr.top,h1:a.bottom-rr.top})}}
       for(const n of el.childNodes){
         if(n.nodeType!==3||!n.textContent.trim())continue;
         const up=cs.textTransform==="uppercase",size=parseFloat(cs.fontSize),bold=parseInt(cs.fontWeight)>=600,col=over(rgb(cs.color))||[0,0,0];
@@ -9010,20 +9088,24 @@ async function reportPdfBuild(){
         for(let i=0;i<tx.length;i++){
           rg.setStart(n,i);rg.setEnd(n,i+1);const q=rg.getClientRects()[0];if(!q)continue;
           const ch=tx[i];if(q.width===0&&/\s/.test(ch))continue;
-          if(!cur||Math.abs(q.top-cur.top)>size*0.5){cur={top:q.top,h:q.height,l:q.left,r:q.right,s:""};lines.push(cur)}
-          cur.s+=ch;cur.r=Math.max(cur.r,q.right);cur.l=Math.min(cur.l,q.left)}
+          if(!cur||Math.abs(q.top-cur.top)>size*0.5){cur={top:q.top,h:q.height,l:1e9,r:-1e9,s:""};lines.push(cur)}
+          cur.s+=ch;if(!/\s/.test(ch)){cur.r=Math.max(cur.r,q.right);cur.l=Math.min(cur.l,q.left)}}
         for(const L of lines){let s=L.s.replace(/\s+/g," ").trim();if(!s)continue;if(up)s=s.toUpperCase();
           items.push({t:"t",x:L.l-rr.left,y:L.top-rr.top,w:L.r-L.l,h:L.h,s,b:bold,z:size,c:col})}}
     }
     cands.sort((a,b)=>a-b);forced.sort((a,b)=>a-b);
+    const okC=cands.filter(cc=>!wholes.some(w=>cc>w[0]+1&&cc<w[1]-1));
     const total=rr.height,pages=[];let start=items.reduce((m,i)=>Math.min(m,i.y),total);if(!(start>=0))start=0;
-    while(start<total-2){let lim=start+HP,end=lim,fb=forced.find(f=>f>start+2);
+    while(start<total-2){
+      const hd=heads.find(h=>start>h.h1+2&&start<h.t1-2),hh=hd?hd.h1-hd.h0:0,cap=HP-hh;let lim=start+cap,end=lim,fb=forced.find(f=>f>start+2);
       if(fb!==undefined&&fb<=lim)end=fb;
-      else if(lim<total){let best=-1;for(const cc of cands){if(cc<=lim&&cc>start+HP*0.55)best=cc;if(cc>lim)break}if(best>0)end=best}else end=total;
-      pages.push([start,end]);start=end}
-    if(!pages.length)pages.push([0,total]);
+      else if(lim<total){let best=-1;for(const cc of okC){if(cc<=lim&&cc>start+cap*0.55)best=cc;if(cc>lim)break}if(best>0)end=best}else end=total;
+      pages.push([start,end,hd||null]);start=end}
+    if(!pages.length)pages.push([0,total,null]);
+    if(opt&&opt.count)return pages.length;
     const WA={8212:151,8211:150,183:183,8226:149,8217:146,8216:145,8220:147,8221:148,215:215,8230:133};
     const enc=s=>{let o="";for(const ch of s){let cc=ch.codePointAt(0);if(cc===8377){o+="Rs";continue}if(cc<128||(cc>=160&&cc<256))o+=ch;else if(WA[cc])o+=String.fromCharCode(WA[cc])}return o.replace(/([\\()])/g,"\\$1")};
+    const ZD={"▲":1,"▼":1,"→":1};
     const f2=n=>(+n).toFixed(2),cl=c=>c.map(v=>f2(v/255)).join(" ");
     const title=(document.title||"Report").replace(/["\\\n]/g," "),who=(typeof coachDisplayName==="function"?coachDisplayName():"")||"";
     const footL=enc(title+" · Generated "+fmtDate(today())+(who?" · "+who:""));
@@ -9032,18 +9114,28 @@ async function reportPdfBuild(){
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     const kids=[];
-    pages.forEach(([s0,e0],pi)=>{
-      let st="";
-      items.forEach(it=>{
+    pages.forEach(([s0,e0,hd],pi)=>{
+      let st="";const hh=hd?hd.h1-hd.h0:0;
+      const draw=(it,s0,e0,oy)=>{
         const rrp=(x,y,w,h,r)=>{const P=(...v)=>v.map(f2).join(" ");if(r<=0.2)return P(x,y,w,h)+" re\n";const c=r*0.5523;
           return P(x+r,y)+" m "+P(x+w-r,y)+" l "+P(x+w-r+c,y,x+w,y+r-c,x+w,y+r)+" c "+P(x+w,y+h-r)+" l "+P(x+w,y+h-r+c,x+w-r+c,y+h,x+w-r,y+h)+" c "+P(x+r,y+h)+" l "+P(x+r-c,y+h,x,y+h-r+c,x,y+h-r)+" c "+P(x,y+r)+" l "+P(x,y+r-c,x+r-c,y,x+r,y)+" c h\n"};
         if(it.t==="r"||it.t==="s"){let t=Math.max(it.y,s0),b=Math.min(it.y+it.h,e0);if(b-t<=0.2)return;
-          const whole=(t===it.y&&b===it.y+it.h),rd=whole?(it.r||0)*k:0,X=M+it.x*k,Y=PH-M-(b-s0)*k,Wd=it.w*k,Hd=(b-t)*k;
+          const whole=(t===it.y&&b===it.y+it.h),rd=whole?(it.r||0)*k:0,X=M+it.x*k,Y=PH-M-(b-s0+oy)*k,Wd=it.w*k,Hd=(b-t)*k;
           if(it.t==="r")st+=cl(it.f)+" rg "+rrp(X,Y,Wd,Hd,rd)+"f\n";
           else{const bw=it.bw*k;st+=cl(it.c)+" RG "+f2(bw)+" w "+(it.d?"[3 2] 0 d ":"[] 0 d ")+rrp(X+bw/2,Y+bw/2,Wd-bw,Hd-bw,Math.max(0,rd-bw/2))+"S\n"}}
         else{let mid=it.y+it.h/2;if(mid<s0||mid>=e0)return;
           cx.font=(it.b?"bold ":"")+it.z+"px Helvetica, Arial, sans-serif";let nat=cx.measureText(it.s).width||1,tz=Math.max(86,Math.min(116,it.w/nat*100));
-          st+="BT "+cl(it.c)+" rg /F"+(it.b?2:1)+" "+f2(it.z*k)+" Tf "+f2(tz)+" Tz "+f2(M+it.x*k)+" "+f2(PH-M-(it.y+it.h*0.8-s0)*k)+" Td ("+enc(it.s)+") Tj ET\n"}});
+          {let xo=0;const sz=it.z*k*0.3,gy=PH-M-(it.y+it.h*0.52-s0+oy)*k;
+          it.s.split(/([▲▼→])/).filter(Boolean).forEach(q=>{
+            const wq=cx.measureText(q).width*tz/100;
+            if(ZD[q]){const gx=M+(it.x+xo+wq*0.15)*k,P=(...v)=>v.map(f2).join(" ");st+=cl(it.c)+" rg "+cl(it.c)+" RG ";
+              if(q==="▲")st+=P(gx,gy-sz)+" m "+P(gx+2*sz,gy-sz)+" l "+P(gx+sz,gy+sz)+" l f\n";
+              else if(q==="▼")st+=P(gx,gy+sz)+" m "+P(gx+2*sz,gy+sz)+" l "+P(gx+sz,gy-sz)+" l f\n";
+              else st+=f2(sz*0.45)+" w "+P(gx,gy)+" m "+P(gx+2.2*sz,gy)+" l S "+P(gx+3*sz,gy)+" m "+P(gx+1.9*sz,gy+0.8*sz)+" l "+P(gx+1.9*sz,gy-0.8*sz)+" l f\n"}
+            else st+="BT "+cl(it.c)+" rg /F"+(it.b?2:1)+" "+f2(it.z*k)+" Tf "+f2(tz)+" Tz "+f2(M+(it.x+xo)*k/1)+" "+f2(PH-M-(it.y+it.h*0.8-s0+oy)*k)+" Td ("+enc(q)+") Tj ET\n";
+            xo+=wq})}}};
+      items.forEach(it=>draw(it,s0,e0,hh));
+      if(hd)items.forEach(it=>{if(it.y>=hd.h0-0.5&&it.y+it.h<=hd.h1+0.5)draw(it,hd.h0,hd.h1,0)});
       if(!isGs){cx.font="10px Helvetica, Arial, sans-serif";let pt="Page "+(pi+1)+" of "+pages.length,pw=cx.measureText(pt).width*0.75;
         st+="BT 0.47 0.47 0.47 rg /F1 7.5 Tf 100 Tz "+f2(M)+" 14 Td ("+footL+") Tj ET\nBT 0.47 0.47 0.47 rg /F1 7.5 Tf 100 Tz "+f2(PW-M-pw)+" 14 Td ("+pt+") Tj ET\n"}
       const ci=add("<< /Length "+st.length+" >>\nstream\n"+st+"endstream");
@@ -9248,6 +9340,35 @@ const RPT_SUMMARY_KEEP=/^(overview|key takeaways|season story|match performance|
 function rptPrefKey(){let h=sheet.querySelector(".report h1");return h?h.textContent.split(" — ")[0].trim():"report"}
 function rptPrefsLoad(){try{return JSON.parse(localStorage.getItem("rptPrintPrefs")||"{}")}catch(e){return {}}}
 function rptPrefsSave(key,off){try{let p=rptPrefsLoad();if(off.length)p[key]=off;else delete p[key];localStorage.setItem("rptPrintPrefs",JSON.stringify(p))}catch(e){}}
+/* ===== Print layout: zoom, paper size, orientation ===== */
+const RPT_PAPER={A4:[595.28,841.89],Letter:[612,792],Legal:[612,1008]};
+function rptLayoutLoad(key){try{let p=JSON.parse(localStorage.getItem("rptLayoutPrefs")||"{}")[key]||{};return {z:Math.min(130,Math.max(70,+p.z||100)),p:RPT_PAPER[p.p]?p.p:"A4",o:p.o==="landscape"?"landscape":"portrait"}}catch(e){return {z:100,p:"A4",o:"portrait"}}}
+function rptLayoutSave(key,L){try{let a=JSON.parse(localStorage.getItem("rptLayoutPrefs")||"{}");a[key]=L;localStorage.setItem("rptLayoutPrefs",JSON.stringify(a))}catch(e){}}
+function rptApplyLayout(){
+ let st=document.getElementById("rptLayoutStyle");
+ if(!document.querySelector("#sheet .report .rptPick")){if(st)st.textContent="";return}
+ if(!st){st=document.createElement("style");st.id="rptLayoutStyle";document.head.appendChild(st)}
+ let L=rptLayoutLoad(rptPrefKey());
+ st.textContent=`@page{size:${L.p==="Letter"?"letter":L.p==="Legal"?"legal":"A4"} ${L.o};margin:10mm}@media print{#sheet .report{zoom:${L.z/100}}}`}
+function rptLayoutUi(){
+ let L=rptLayoutLoad(rptPrefKey()),sel=(a,v)=>a.map(x=>`<option${x===v?" selected":""}>${x}</option>`).join("");
+ return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b style="font-size:13px">Layout</b>
+ <div style="display:flex;gap:8px;align-items:center;margin:8px 0"><span style="min-width:62px">Zoom</span><button type="button" class="btn secondary" data-z="-5" style="padding:4px 12px">−</button><input type="range" min="70" max="130" step="5" value="${L.z}" data-lz style="flex:1;width:auto"><button type="button" class="btn secondary" data-z="5" style="padding:4px 12px">+</button><b data-lzv style="min-width:42px;text-align:right">${L.z}%</b></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:120px">Paper<select data-lp>${sel(["A4","Letter","Legal"],L.p)}</select></label><label style="flex:1;min-width:120px">Orientation<select data-lo>${sel(["portrait","landscape"],L.o)}</select></label></div>
+ <div class="muted" style="font-size:12.5px;margin-top:6px" data-lnote></div></div>`}
+let _rptEstT=0;
+function rptLayoutNote(){
+ let b=document.querySelector("#sheet .rptPick [data-lnote]");if(!b)return;let L=rptLayoutLoad(rptPrefKey()),base=`${L.p} · ${L.z}% · ${L.o}`;
+ b.textContent=base;clearTimeout(_rptEstT);
+ _rptEstT=setTimeout(async()=>{try{let n=await reportPdfBuild({count:true});let e=document.querySelector("#sheet .rptPick [data-lnote]");if(e&&n)e.textContent=base+" · about "+n+" page"+(n===1?"":"s")}catch(e){}},500)}
+function rptLayoutBind(box){
+ let key=rptPrefKey(),upd=L=>{rptLayoutSave(key,L);rptApplyLayout();let v=box.querySelector("[data-lzv]");if(v)v.textContent=L.z+"%";rptLayoutNote()};
+ let r=box.querySelector("[data-lz]");if(!r)return;
+ r.oninput=()=>{let L=rptLayoutLoad(key);L.z=+r.value;box.dataset.open="1";upd(L)};
+ box.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{let L=rptLayoutLoad(key);L.z=Math.min(130,Math.max(70,L.z+(+b.dataset.z)));r.value=L.z;box.dataset.open="1";upd(L)});
+ box.querySelector("[data-lp]").onchange=e=>{let L=rptLayoutLoad(key);L.p=e.target.value;box.dataset.open="1";upd(L)};
+ box.querySelector("[data-lo]").onchange=e=>{let L=rptLayoutLoad(key);L.o=e.target.value;box.dataset.open="1";upd(L)};
+ rptLayoutNote()}
 function rptPrintPicker(){
  let lay=_rptLayoutCtl||"";_rptLayoutCtl="";let r=sheet.querySelector(".report");if(!r||r.querySelector(".rptPick"))return;
  let kids=[...r.children],groups=[],cur=null,sub=null;
@@ -9268,14 +9389,16 @@ function rptPrintPicker(){
   box.innerHTML=`<summary style="cursor:pointer"><b>Print options</b> <span class="muted">· ${n} of ${groups.length} sections will print</span></summary>
   <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap"><button type="button" class="btn secondary" data-p="full">Full report</button><button type="button" class="btn secondary" data-p="sum">Summary only</button></div>
   ${groups.map((g,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" style="width:auto" data-i="${i}" ${g.el.classList.contains("rptOff")?"":"checked"}> ${esc(g.title)}</label>`).join("")}
-  ${lay}<div class="muted" style="font-size:12px;margin-top:6px">The title, headline and key takeaways always print. Unticked sections are faded here and left out of the printout. Your choice is remembered for this report type on this device.</div>`;
+  ${lay}${rptLayoutUi()}<div class="muted" style="font-size:12px;margin-top:6px">The title, headline and key takeaways always print. Unticked sections are faded here and left out of the printout. Your choice is remembered for this report type on this device.</div>`;
   box.open=box.dataset.open==="1";
+  rptLayoutBind(box);
   box.querySelector("summary").onclick=()=>{box.dataset.open=box.open?"0":"1"};
   box.querySelectorAll("input[data-i]").forEach(c=>c.onchange=()=>{box.dataset.open="1";groups[+c.dataset.i].el.classList.toggle("rptOff",!c.checked);commit()});
   box.querySelectorAll("button[data-p]").forEach(b=>b.onclick=()=>{box.dataset.open="1";groups.forEach(g=>g.el.classList.toggle("rptOff",b.dataset.p==="sum"&&!RPT_SUMMARY_KEEP.test(g.title)));commit()})};
  let commit=()=>{rptPrefsSave(key,groups.filter(g=>g.el.classList.contains("rptOff")).map(g=>g.title));draw()};
  if(_rptOpenBox){box.dataset.open="1";_rptOpenBox=false}
- draw();r.prepend(box)}
+ r.querySelectorAll("table.rptT").forEach(t=>{if(t.tHead)return;let f=t.rows[0];if(f&&f.querySelector("th")&&t.rows.length>2){let h=document.createElement("thead");h.appendChild(f);t.prepend(h)}});
+ draw();r.prepend(box);rptApplyLayout();rptLayoutNote()}
 
 /* ===== Business Tools: Invoices, Payment Reminders, Match Narrative, Reflection Themes, Custom Reports, Certificates ===== */
 function invoiceNoDisplay(n){return "INV-"+String(n||1).padStart(4,"0")}
