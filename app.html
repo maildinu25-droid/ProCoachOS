@@ -8957,64 +8957,92 @@ function printReport(){
   let standalone=window.navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
   if(standalone)setTimeout(()=>{if(!fired){document.body.classList.remove("printingReport");reportFileFallback()}},1300);
 }
-function reportPdfBuild(){
-  const live=document.querySelector("#sheet .report");if(!live)return null;
-  const rr=live.getBoundingClientRect(),Wl=rr.width;
-  const PW=595.28,PH=841.89,M=28,k=(PW-2*M)/Wl,HP=(PH-2*M)/k;
-  const skip=e=>e.closest&&e.closest(".noPrint,.reportActions,.rptPick");
-  const rgb=s=>{let m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(s||"");if(!m)return null;let a=m[4]===undefined?1:(String(m[4]).endsWith("%")?parseFloat(m[4])/100:parseFloat(m[4]));return [+m[1],+m[2],+m[3],a]};
-  const over=c=>c?[0,1,2].map(i=>Math.round(c[i]*c[3]+255*(1-c[3]))):null;
-  const items=[],cands=[],cx=document.createElement("canvas").getContext("2d");
-  const els=[live,...live.querySelectorAll("*")];
-  for(const el of els){
-    if(skip(el)||el.closest("svg"))continue;
-    const cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")continue;
-    const r=el.getBoundingClientRect(),x=r.left-rr.left,y=r.top-rr.top;
-    if(r.width>=1&&r.height>=1){
-      let c=rgb(cs.backgroundColor);if(c&&c[3]>0.04)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(c)});
-      else if(/gradient/.test(cs.backgroundImage)){let g=rgb(cs.backgroundImage.match(/rgba?\([^)]*\)/)?.[0]);if(g)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(g)})}
-      [["Top",0],["Bottom",1],["Left",2],["Right",3]].forEach(([sd,i])=>{let bw=parseFloat(cs["border"+sd+"Width"]);if(bw>0&&cs["border"+sd+"Style"]!=="none"){let bc=rgb(cs["border"+sd+"Color"]);if(bc&&bc[3]>0.04){let f=over(bc);
-        if(i===0)items.push({t:"r",x,y,w:r.width,h:bw,f});else if(i===1)items.push({t:"r",x,y:y+r.height-bw,w:r.width,h:bw,f});else if(i===2)items.push({t:"r",x,y,w:bw,h:r.height,f});else items.push({t:"r",x:x+r.width-bw,y,w:bw,h:r.height,f})}}});
-      if(r.height<HP*0.5)cands.push(y+r.height)}
-    for(const n of el.childNodes){
-      if(n.nodeType!==3||!n.textContent.trim())continue;
-      const up=cs.textTransform==="uppercase",size=parseFloat(cs.fontSize),bold=parseInt(cs.fontWeight)>=600,col=over(rgb(cs.color))||[0,0,0];
-      let lines=[],cur=null,tx=n.textContent;const rg=document.createRange();
-      for(let i=0;i<tx.length;i++){
-        rg.setStart(n,i);rg.setEnd(n,i+1);const q=rg.getClientRects()[0];if(!q)continue;
-        const ch=tx[i];if(q.width===0&&/\s/.test(ch))continue;
-        if(!cur||Math.abs(q.top-cur.top)>size*0.5){cur={top:q.top,h:q.height,l:q.left,r:q.right,s:""};lines.push(cur)}
-        cur.s+=ch;cur.r=Math.max(cur.r,q.right);cur.l=Math.min(cur.l,q.left)}
-      for(const L of lines){let s=L.s.replace(/\s+/g," ").trim();if(!s)continue;if(up)s=s.toUpperCase();
-        items.push({t:"t",x:L.l-rr.left,y:L.top-rr.top,w:L.r-L.l,h:L.h,s,b:bold,z:size,c:col})}}
-  }
-  cands.sort((a,b)=>a-b);
-  const total=rr.height,pages=[];let start=items.reduce((m,i)=>Math.min(m,i.y),total);if(!(start>=0))start=0;
-  while(start<total-2){let lim=start+HP,end=lim;if(lim<total){let best=-1;for(const c of cands){if(c<=lim&&c>start+HP*0.55)best=c;if(c>lim)break}if(best>0)end=best}else end=total;pages.push([start,end]);start=end}
-  const WA={8212:151,8211:150,183:183,8226:149,8217:146,8216:145,8220:147,8221:148,215:215,8230:133,8594:45,8377:82};
-  const enc=s=>{let o="";for(const ch of s){let c=ch.codePointAt(0);if(c===8377){o+="Rs";continue}if(c<128||(c>=160&&c<256))o+=ch;else if(WA[c])o+=String.fromCharCode(WA[c]);else o+=""}return o.replace(/([\\()])/g,"\\$1")};
-  const f2=n=>(+n).toFixed(2),cl=c=>c.map(v=>f2(v/255)).join(" ");
-  const objs=[];const add=s=>{objs.push(s);return objs.length};
-  add("<< /Type /Catalog /Pages 2 0 R >>");add("PAGES");
-  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  const kids=[];
-  pages.forEach(([s0,e0])=>{
-    let cs_="";
-    items.forEach(it=>{
-      if(it.t==="r"){let t=Math.max(it.y,s0),b=Math.min(it.y+it.h,e0);if(b-t<=0.2)return;
-        cs_+=cl(it.f)+" rg "+f2(M+it.x*k)+" "+f2(PH-M-(b-s0)*k)+" "+f2(it.w*k)+" "+f2((b-t)*k)+" re f\n"}
-      else{let mid=it.y+it.h/2;if(mid<s0||mid>=e0)return;
-        cx.font=(it.b?"bold ":"")+it.z+"px Helvetica, Arial, sans-serif";let s=enc(it.s),nat=cx.measureText(it.s).width||1,tz=Math.max(55,Math.min(135,it.w/nat*100));
-        cs_+="BT "+cl(it.c)+" rg /F"+(it.b?2:1)+" "+f2(it.z*k)+" Tf "+f2(tz)+" Tz "+f2(M+it.x*k)+" "+f2(PH-M-(it.y+it.h*0.8-s0)*k)+" Td ("+s+") Tj ET\n"}});
-    const ci=add("<< /Length "+cs_.length+" >>\nstream\n"+cs_+"endstream");
-    kids.push(add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PW+" "+PH+"] /Contents "+ci+" 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>"))});
-  objs[1]="<< /Type /Pages /Count "+kids.length+" /Kids ["+kids.map(i=>i+" 0 R").join(" ")+"] >>";
-  let out="%PDF-1.4\n",off=[];objs.forEach((o,i)=>{off.push(out.length);out+=(i+1)+" 0 obj\n"+o+"\nendobj\n"});
-  const xr=out.length;out+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n"+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";
-  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
-  let t=(document.title||"Report").replace(/[\\/:*?"<>|]/g," ").trim()||"Report";
-  return new File([u],t+".pdf",{type:"application/pdf"})}
+function pdfCssText(){
+  const out=[];
+  for(const sh of document.styleSheets){let rules;try{rules=sh.cssRules}catch(e){continue}
+    for(const r of rules){
+      if(r.type===4){const c=r.conditionText||r.media.mediaText;
+        if(/\bprint\b/.test(c)){for(const r2 of r.cssRules)if(r2.type===1)out.push(r2.cssText)}else out.push(r.cssText)}
+      else if(r.type===6)continue;else out.push(r.cssText)}}
+  return out.join("\n")}
+async function reportPdfBuild(){
+  const liveDoc=document.querySelector("#sheet .report");if(!liveDoc)return null;
+  const landscape=!!document.getElementById("certPrintStyle"),MM=72/25.4;
+  const PW=landscape?841.89:595.28,PH=landscape?595.28:841.89,M=10*MM,k=0.75;
+  const wPx=(PW-2*M)/k,HP=(PH-2*M)/k;
+  const css=pdfCssText(),cs0=getComputedStyle(liveDoc);
+  let vars="";new Set(css.match(/--[\w-]+/g)||[]).forEach(n=>{let v=cs0.getPropertyValue(n).trim();if(v)vars+=n+":"+v.replace(/"/g,"'")+";"});
+  const c=liveDoc.cloneNode(true);c.querySelectorAll(".rptPick,.noPrint,.reportActions,.rptOff").forEach(x=>x.remove());
+  const fr=document.createElement("iframe");fr.setAttribute("aria-hidden","true");
+  fr.style.cssText="position:fixed;left:-12000px;top:0;border:0;width:"+wPx+"px;height:1200px;visibility:hidden";
+  document.body.appendChild(fr);
+  try{
+    const D=fr.contentDocument,W=fr.contentWindow;
+    D.open();D.write('<!doctype html><html class="light" style="'+vars+'font-family:'+cs0.fontFamily.replace(/"/g,"'")+'"><head><meta charset="utf-8"><style>'+css+'</style></head><body class="printingReport"><div id="modal" class="modal open"><div id="sheet" class="sheet">'+c.outerHTML+'</div></div></body></html>');D.close();
+    await new Promise(r=>setTimeout(r,350));
+    const live=D.querySelector(".report"),rr=live.getBoundingClientRect(),isGs=live.classList.contains("gs");
+    const rgb=s=>{let m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(s||"");if(!m)return null;let a=m[4]===undefined?1:(String(m[4]).endsWith("%")?parseFloat(m[4])/100:parseFloat(m[4]));return [+m[1],+m[2],+m[3],a]};
+    const over=c=>c?[0,1,2].map(i=>Math.round(c[i]*c[3]+255*(1-c[3]))):null;
+    const items=[],cands=[],forced=[],cx=document.createElement("canvas").getContext("2d");
+    for(const el of [live,...live.querySelectorAll("*")]){
+      if(el.closest("svg"))continue;
+      const cs=W.getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")continue;
+      const r=el.getBoundingClientRect(),x=r.left-rr.left,y=r.top-rr.top;
+      if(/^(page|always)$/.test(cs.breakAfter)||/^(page|always)$/.test(cs.pageBreakAfter))forced.push(y+r.height);
+      if(/^(page|always)$/.test(cs.breakBefore)||/^(page|always)$/.test(cs.pageBreakBefore))forced.push(y);
+      if(r.width>=1&&r.height>=1){
+        let bg=rgb(cs.backgroundColor);if(bg&&bg[3]>0.04)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(bg)});
+        else if(/gradient/.test(cs.backgroundImage)){let g=rgb((cs.backgroundImage.match(/rgba?\([^)]*\)/)||[])[0]);if(g)items.push({t:"r",x,y,w:r.width,h:r.height,f:over(g)})}
+        [["Top",0],["Bottom",1],["Left",2],["Right",3]].forEach(([sd,i])=>{let bw=parseFloat(cs["border"+sd+"Width"]);if(bw>0&&cs["border"+sd+"Style"]!=="none"){let bc=rgb(cs["border"+sd+"Color"]);if(bc&&bc[3]>0.04){let f=over(bc);
+          if(i===0)items.push({t:"r",x,y,w:r.width,h:bw,f});else if(i===1)items.push({t:"r",x,y:y+r.height-bw,w:r.width,h:bw,f});else if(i===2)items.push({t:"r",x,y,w:bw,h:r.height,f});else items.push({t:"r",x:x+r.width-bw,y,w:bw,h:r.height,f})}}});
+        if(r.height<HP*0.5)cands.push(y+r.height)}
+      for(const n of el.childNodes){
+        if(n.nodeType!==3||!n.textContent.trim())continue;
+        const up=cs.textTransform==="uppercase",size=parseFloat(cs.fontSize),bold=parseInt(cs.fontWeight)>=600,col=over(rgb(cs.color))||[0,0,0];
+        let lines=[],cur=null,tx=n.textContent;const rg=D.createRange();
+        for(let i=0;i<tx.length;i++){
+          rg.setStart(n,i);rg.setEnd(n,i+1);const q=rg.getClientRects()[0];if(!q)continue;
+          const ch=tx[i];if(q.width===0&&/\s/.test(ch))continue;
+          if(!cur||Math.abs(q.top-cur.top)>size*0.5){cur={top:q.top,h:q.height,l:q.left,r:q.right,s:""};lines.push(cur)}
+          cur.s+=ch;cur.r=Math.max(cur.r,q.right);cur.l=Math.min(cur.l,q.left)}
+        for(const L of lines){let s=L.s.replace(/\s+/g," ").trim();if(!s)continue;if(up)s=s.toUpperCase();
+          items.push({t:"t",x:L.l-rr.left,y:L.top-rr.top,w:L.r-L.l,h:L.h,s,b:bold,z:size,c:col})}}
+    }
+    cands.sort((a,b)=>a-b);forced.sort((a,b)=>a-b);
+    const total=rr.height,pages=[];let start=items.reduce((m,i)=>Math.min(m,i.y),total);if(!(start>=0))start=0;
+    while(start<total-2){let lim=start+HP,end=lim,fb=forced.find(f=>f>start+2);
+      if(fb!==undefined&&fb<=lim)end=fb;
+      else if(lim<total){let best=-1;for(const cc of cands){if(cc<=lim&&cc>start+HP*0.55)best=cc;if(cc>lim)break}if(best>0)end=best}else end=total;
+      pages.push([start,end]);start=end}
+    if(!pages.length)pages.push([0,total]);
+    const WA={8212:151,8211:150,183:183,8226:149,8217:146,8216:145,8220:147,8221:148,215:215,8230:133};
+    const enc=s=>{let o="";for(const ch of s){let cc=ch.codePointAt(0);if(cc===8377){o+="Rs";continue}if(cc<128||(cc>=160&&cc<256))o+=ch;else if(WA[cc])o+=String.fromCharCode(WA[cc])}return o.replace(/([\\()])/g,"\\$1")};
+    const f2=n=>(+n).toFixed(2),cl=c=>c.map(v=>f2(v/255)).join(" ");
+    const title=(document.title||"Report").replace(/["\\\n]/g," "),who=(typeof coachDisplayName==="function"?coachDisplayName():"")||"";
+    const footL=enc(title+" · Generated "+fmtDate(today())+(who?" · "+who:""));
+    const objs=[];const add=o=>{objs.push(o);return objs.length};
+    add("<< /Type /Catalog /Pages 2 0 R >>");add("PAGES");
+    add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    const kids=[];
+    pages.forEach(([s0,e0],pi)=>{
+      let st="";
+      items.forEach(it=>{
+        if(it.t==="r"){let t=Math.max(it.y,s0),b=Math.min(it.y+it.h,e0);if(b-t<=0.2)return;
+          st+=cl(it.f)+" rg "+f2(M+it.x*k)+" "+f2(PH-M-(b-s0)*k)+" "+f2(it.w*k)+" "+f2((b-t)*k)+" re f\n"}
+        else{let mid=it.y+it.h/2;if(mid<s0||mid>=e0)return;
+          cx.font=(it.b?"bold ":"")+it.z+"px Helvetica, Arial, sans-serif";let nat=cx.measureText(it.s).width||1,tz=Math.max(55,Math.min(135,it.w/nat*100));
+          st+="BT "+cl(it.c)+" rg /F"+(it.b?2:1)+" "+f2(it.z*k)+" Tf "+f2(tz)+" Tz "+f2(M+it.x*k)+" "+f2(PH-M-(it.y+it.h*0.8-s0)*k)+" Td ("+enc(it.s)+") Tj ET\n"}});
+      if(!isGs){cx.font="10px Helvetica, Arial, sans-serif";let pt="Page "+(pi+1)+" of "+pages.length,pw=cx.measureText(pt).width*0.75;
+        st+="BT 0.47 0.47 0.47 rg /F1 7.5 Tf 100 Tz "+f2(M)+" 14 Td ("+footL+") Tj ET\nBT 0.47 0.47 0.47 rg /F1 7.5 Tf 100 Tz "+f2(PW-M-pw)+" 14 Td ("+pt+") Tj ET\n"}
+      const ci=add("<< /Length "+st.length+" >>\nstream\n"+st+"endstream");
+      kids.push(add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PW+" "+PH+"] /Contents "+ci+" 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>"))});
+    objs[1]="<< /Type /Pages /Count "+kids.length+" /Kids ["+kids.map(i=>i+" 0 R").join(" ")+"] >>";
+    let out="%PDF-1.4\n",off=[];objs.forEach((o,i)=>{off.push(out.length);out+=(i+1)+" 0 obj\n"+o+"\nendobj\n"});
+    const xr=out.length;out+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n"+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";
+    const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
+    return new File([u],(title.replace(/[\\/:*?"<>|]/g," ").trim()||"Report")+".pdf",{type:"application/pdf"})
+  }finally{fr.remove()}}
 function reportFileObj(){
   let r=document.querySelector("#sheet .report");if(!r)return null;
   let c=r.cloneNode(true);c.querySelectorAll(".noPrint,.reportActions,.rptPick").forEach(x=>x.remove());
@@ -9028,7 +9056,7 @@ function reportFileFallback(){
   m.innerHTML='<div class="card" style="max-width:420px;width:100%;padding:18px"><h3 style="margin:0 0 8px">Printing is blocked here</h3><div class="muted" style="font-size:13px;line-height:1.5;margin-bottom:12px">iPhone does not let Home Screen apps open the print screen. Save this report as a PDF instead and send it to Files, Mail or WhatsApp.</div><button class="btn primary" style="width:100%" onclick="reportFileShare(true)">Save / share as PDF</button><button class="btn secondary" style="width:100%;margin-top:8px" onclick="reportFileShare(false)">Share as web file instead</button><button class="btn secondary" style="width:100%;margin-top:8px" onclick="document.getElementById(\'rptFbBox\').remove()">Close</button></div>';
   document.body.appendChild(m)}
 async function reportFileShare(pdf){
-  let f=null;try{f=pdf?reportPdfBuild():reportFileObj()}catch(e){f=null}if(!f&&pdf){try{f=reportFileObj()}catch(e){}}if(!f){alert("Open a report first");return}
+  let f=null;try{f=pdf?await reportPdfBuild():reportFileObj()}catch(e){f=null}if(!f&&pdf){try{f=reportFileObj()}catch(e){}}if(!f){alert("Open a report first");return}
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});return}}catch(e){if(e&&e.name==="AbortError")return}
   let u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 window.addEventListener("afterprint",()=>{document.body.classList.remove("printingReport");let st=document.getElementById("pgFootStyle");if(st)st.textContent=""});
