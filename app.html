@@ -8740,15 +8740,23 @@ function anTeamInsights(matches){
   else{let a=rptMetrics(s.slice(0,k)),b=rptMetrics(s.slice(-k)),r2=x=>x.toFixed(2),r0=x=>Math.round(x)+"%",rows=[["Run rate",rptArrow(a.rrFor,b.rrFor,true,r2)],["Batting average",rptArrow(a.batAvg,b.batAvg,true)],["Economy",rptArrow(a.econ,b.econ,false,r2)],["Catch rate",rptArrow(a.catchPct,b.catchPct,true,r0)]].filter(r=>r[1]);
    out+=h+(rows.length?`<div class="card anC" style="line-height:1.8">${rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}<div class="muted" style="font-size:12px;margin-top:4px">First ${k} match${k===1?"":"es"} compared with the latest ${k}.</div></div>`:anNone("Needs scores or scorecards."))}}
  return out}
+function anFloors(){let st=(db&&db.settings)||{},n=(v,d)=>{v=Number(v);return v>0?v:d};return {multi:n(st.formFloorMulti,40),ltd:n(st.formFloorLtd,25),ecoMulti:n(st.ecoCapMulti,3),ecoLtd:n(st.ecoCapLtd,5.5)}}
+function anInn(matches,nm,same){let ms=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),F=anFloors(),o=[];ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(r&&r.name&&same(r.name,nm))o.push({r:+r.runs||0,out:isOutText(r.dismissal)?1:0,fl:MULTI_DAY_FMT(m.format)?F.multi:F.ltd})}));return o}
+function anFormOf(a){if(a.length<3)return null;let k=a.length>=6?5:3,rec=a.slice(-k),sum=(l,f)=>l.reduce((s,v)=>s+v[f],0),ro=sum(rec,"out"),oo=sum(a,"out"),fl=sum(a,"fl")/a.length,rr=sum(rec,"r"),or=sum(a,"r");
+ if(ro<2||!oo)return {k,ra:null,rr,oa:oo?or/oo:null,fl,tag:["UNBEATEN","m"],pct:null};
+ let ra=rr/ro,oa=or/oo,up=ra>=oa*1.15,dn=ra<=oa*0.85,pct=oa?Math.round((ra-oa)/oa*100):0,low=fl*0.625,tag;
+ if(ra>=fl)tag=dn?["FADING","r"]:["IN FORM","g"];else if(ra>=low)tag=up?["IMPROVING","y"]:dn?["FADING","r"]:["STEADY","m"];else tag=up?["IMPROVING","y"]:["STRUGGLING","r"];
+ return {k,ra,rr,oa,fl,tag,pct}}
+function anEcoCap(matches){let F=anFloors(),c=matches.map(m=>MULTI_DAY_FMT(m.format)?F.ecoMulti:F.ecoLtd);return c.length?c.reduce((a,b)=>a+b,0)/c.length:F.ecoMulti}
 function anPlayerInsights(matches,PL,T){
  let out="",ms=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
  /* Form */
  {let h=`<h2>Player form</h2>`,by={};
-  ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let k=nameKey(r.name);(by[k]=by[k]||{n:r.name,a:[]}).a.push(+r.runs||0)}));
-  let rows=Object.values(by).filter(x=>x.a.length>=3).map(x=>{let a=x.a,k=a.length>=6?5:3,rec=a.slice(-k),ra=rec.reduce((s,v)=>s+v,0)/k,oa=a.reduce((s,v)=>s+v,0)/a.length,ref=oa||1,tag=ra>=oa*1.15&&ra>0?["IN FORM","g"]:ra<=oa*0.85?["FADING","r"]:["STEADY","m"];let pct=oa?Math.round((ra-oa)/oa*100):0;return {n:x.n,k,ra,oa,tag,pct}}).sort((a,b)=>b.ra-a.ra);
+  ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name)return;let k=nameKey(r.name);(by[k]=by[k]||{n:r.name,a:[]}).a.push({r:+r.runs||0,out:isOutText(r.dismissal)?1:0,fl:MULTI_DAY_FMT(m.format)?anFloors().multi:anFloors().ltd})}));
+  let rows=Object.values(by).map(x=>{let f=anFormOf(x.a);return f?Object.assign({n:x.n},f):null}).filter(Boolean).sort((a,b)=>(b.ra==null?-1:b.ra)-(a.ra==null?-1:a.ra));
   if(!rows.length)out+=anMissing(h);
-  else{let hi=rows.filter(r=>r.tag[0]==="IN FORM").map(r=>r.n),lo=rows.filter(r=>r.tag[0]==="FADING").map(r=>r.n);if(hi.length)_anSum.push("In form: "+hi.slice(0,3).join(", ")+".");if(lo.length)_anSum.push("Fading: "+lo.slice(0,3).join(", ")+".")}
-  if(rows.length)out+=h+anTbl(["Player","Recent","Overall","Form"],rows.map(r=>[esc(r.n),r.ra.toFixed(1)+` <span class="muted">(last ${r.k})</span>`,r.oa.toFixed(1),anTag(r.tag[0],r.tag[1])+` <span class="muted" style="font-size:11px">${r.pct>=0?"+":"−"}${Math.abs(r.pct)}%</span>`]),[3])+`<div class="muted" style="font-size:12px;margin-top:6px">Runs per innings. In form or fading means 15% above or below the batter's own average.</div>`}
+  else{let hi=rows.filter(r=>r.tag[0]==="IN FORM").map(r=>r.n),lo=rows.filter(r=>r.tag[0]==="FADING").map(r=>r.n);if(hi.length)_anSum.push("In form: "+hi.slice(0,3).join(", ")+".");if(lo.length)_anSum.push("Fading: "+lo.slice(0,3).join(", ")+".");let im=rows.filter(r=>r.tag[0]==="IMPROVING").map(r=>r.n);if(im.length)_anSum.push("Improving: "+im.slice(0,3).join(", ")+".")}
+  if(rows.length)out+=h+anTbl(["Player","Recent","Overall","Form"],rows.map(r=>[esc(r.n),(r.ra==null?r.rr+"*":r.ra.toFixed(1))+` <span class="muted">(last ${r.k})</span>`,r.oa==null?"–":r.oa.toFixed(1),anTag(r.tag[0],r.tag[1])+(r.pct==null?"":` <span class="muted" style="font-size:11px">${r.pct>=0?"+":"−"}${Math.abs(r.pct)}%</span>`)]),[3])+`<div class="muted" style="font-size:12px;margin-top:6px">Batting average (runs ÷ dismissals). In form needs a recent average at or above ${anFloors().multi} in multi-day or ${anFloors().ltd} in limited-overs cricket, and not falling. Improving means up 15% or more but still below that. Fading means down 15% or more. Struggling means low and not rising. Unbeaten means fewer than two dismissals in the recent innings (shown as runs*), too few for a fair average. The floors can be changed in Settings.</div>`}
  /* How batters get out */
  {let h=`<h2>How batters get out</h2>`,by={},kind=d=>{d=String(d||"").toLowerCase();return /lbw/.test(d)?"LBW":/run ?out/.test(d)?"Run out":/stump/.test(d)?"Stumped":/hit wicket/.test(d)?"Hit wicket":/^c\s|caught|\bct\b|c&b|c & b/.test(d)?"Caught":/^b\s|bowled/.test(d)?"Bowled":"Other"},foc={LBW:"Play straighter and get forward to the pitch of the ball.",Bowled:"Tighten defence and watch the ball onto the bat.","Caught":"Shot selection: keep the ball down against good lengths.","Run out":"Calling and running between the wickets.",Stumped:"Footwork against spin.","Hit wicket":"Balance and room at the crease."};
   matches.forEach(m=>(m.battingReview||[]).forEach(r=>{if(!r||!r.name||!isOutText(r.dismissal))return;let k=nameKey(r.name),q=(by[k]=by[k]||{n:r.name,t:0,c:{}});q.t++;let d=kind(r.dismissal);q.c[d]=(q.c[d]||0)+1}));
@@ -8757,9 +8765,9 @@ function anPlayerInsights(matches,PL,T){
   else out+=h+anTbl(["Player","Out","Most common","Focus"],rows.map(r=>[esc(r.n),r.t,`${r.k} ×${r.c}`,`${foc[r.k]}`]),[2,3])}
  /* Bowler profiles */
  {let h=`<h2>Bowler profiles</h2>`,tE=T.ob?T.rc*6/T.ob:null,tS=T.wkts?T.ob/T.wkts:null;
-  let B=PL.filter(p=>p.ob>=12&&p.bowlInns).map(p=>{let ec=p.rc*6/p.ob,sr=p.w?p.ob/p.w:null,av=p.w?p.rc/p.w:null,md=(p.md||0)*6*100/p.ob,pr=tE&&ec<=tE*0.9,st=tS&&sr&&sr<=tS*0.85,ex=tE&&ec>=tE*1.15,tag=pr&&st?["ALL-ROUND","g"]:st?["STRIKE","g"]:pr?["PRESSURE","g"]:ex?["EXPENSIVE","r"]:["STEADY","m"];let vs=tE?Math.round((ec-tE)/tE*100):0;return {p,ec,sr,av,md,tag,vs}}).sort((a,b)=>a.ec-b.ec);
+  let cap=anEcoCap(matches);let B=PL.filter(p=>p.ob>=12&&p.bowlInns).map(p=>{let ec=p.rc*6/p.ob,sr=p.w?p.ob/p.w:null,av=p.w?p.rc/p.w:null,md=(p.md||0)*6*100/p.ob,pr=tE&&ec<=tE*0.9&&ec<=cap,st=tS&&sr&&sr<=tS*0.85,ex=(tE&&ec>=tE*1.15)||ec>=cap*1.2,tag=pr&&st?["ALL-ROUND","g"]:st?["STRIKE","g"]:pr?["PRESSURE","g"]:ex?["EXPENSIVE","r"]:["STEADY","m"];let vs=tE?Math.round((ec-tE)/tE*100):0;return {p,ec,sr,av,md,tag,vs}}).sort((a,b)=>a.ec-b.ec);
   if(B.length<2)out+=anMissing(h);
-  else out+=h+anTbl(["Bowler","Econ","Avg","SR","Mdn %","vs team","Type"],B.map(x=>[esc(x.p.name),x.ec.toFixed(2),x.av!=null?x.av.toFixed(1):"–",x.sr!=null?x.sr.toFixed(0):"–",Math.round(x.md)+"%",`<span style="color:${x.vs<=-5?"#10b981":x.vs>=5?"#d64545":"#6b7a74"};font-weight:700">${x.vs>0?"+":x.vs<0?"−":""}${Math.abs(x.vs)}%</span>`,anTag(x.tag[0],x.tag[1])]),[6])+`<div class="muted" style="font-size:12px;margin-top:6px">SR is balls per wicket. Mdn % is the share of overs that were maidens. "vs team" is economy against the team average (green = cheaper). Pressure means economy 10% better than the team's, strike means a wicket quicker than the team's.</div>`}
+  else out+=h+anTbl(["Bowler","Econ","Avg","SR","Mdn %","vs team","Type"],B.map(x=>[esc(x.p.name),x.ec.toFixed(2),x.av!=null?x.av.toFixed(1):"–",x.sr!=null?x.sr.toFixed(0):"–",Math.round(x.md)+"%",`<span style="color:${x.vs<=-5?"#10b981":x.vs>=5?"#d64545":"#6b7a74"};font-weight:700">${x.vs>0?"+":x.vs<0?"−":""}${Math.abs(x.vs)}%</span>`,anTag(x.tag[0],x.tag[1])]),[6])+`<div class="muted" style="font-size:12px;margin-top:6px">SR is balls per wicket. Mdn % is the share of overs that were maidens. "vs team" is economy against the team average (green = cheaper). Pressure means economy 10% better than the team's and under ${cap.toFixed(1)} runs an over. Strike means a wicket 15% quicker than the team's. Expensive means 15% worse than the team or over ${(cap*1.2).toFixed(1)} an over.</div>`}
  /* All-rounder value */
  {let h=`<h2>All-rounder value</h2>`,A=PL.filter(p=>p.runs>0&&p.w>0).map(p=>({p,v:p.runs/30+p.w*0.6})).sort((a,b)=>b.v-a.v).slice(0,6);
   if(!A.length)out+=anMissing(h);
@@ -8779,8 +8787,8 @@ function anDismKind(d){d=String(d||"").toLowerCase();return /lbw/.test(d)?"LBW":
 function playerInsightsHtml(p,matches){
  if(!p||!matches||!matches.length)return "";
  let ms=matches.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),inns=[],outs=[],L=[],avg=a=>a.reduce((x,y)=>x+y,0)/a.length,pc=n=>(n>=0?"+":"−")+Math.abs(n)+"%";
- ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(r&&sameName(r.name,p.name)){inns.push(+r.runs||0);if(isOutText(r.dismissal))outs.push(anDismKind(r.dismissal))}}));
- if(inns.length>=4){let k=inns.length>=6?5:3,ra=avg(inns.slice(-k)),oa=avg(inns),n=oa?Math.round((ra-oa)/oa*100):0;L.push(`<b>Form:</b> last ${k} innings average ${ra.toFixed(1)} against ${oa.toFixed(1)} overall (${pc(n)}). ${n>=15?"In form.":n<=-15?"Slipping.":"Steady."}`)}
+ ms.forEach(m=>(m.battingReview||[]).forEach(r=>{if(r&&sameName(r.name,p.name)){if(isOutText(r.dismissal))outs.push(anDismKind(r.dismissal))}}));
+ {let f=anFormOf(anInn(ms,p.name,sameName));if(f){let pc2=f.pct==null?"":" ("+pc(f.pct)+")";L.push(f.ra==null?`<b>Form:</b> not out in every one of the last ${f.k} innings, ${f.rr} runs.`:`<b>Form:</b> ${f.tag[0]}. Average ${f.ra.toFixed(1)} over the last ${f.k} innings against ${f.oa.toFixed(1)} overall${pc2}. ${f.tag[0]==="IN FORM"?"Scoring at the level expected of a top-order batter.":f.tag[0]==="IMPROVING"?"Moving the right way but still short of "+Math.round(f.fl)+".":f.tag[0]==="STRUGGLING"?"Well below the "+Math.round(f.fl)+" mark with no upward move yet.":f.tag[0]==="FADING"?"Dropping from an earlier level.":"Holding steady."}`)}}
  if(outs.length>=2){let c={};outs.forEach(k=>c[k]=(c[k]||0)+1);let e=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(e[1]>=2&&e[0]!=="Other")L.push(`<b>Out most often:</b> ${e[0]} (${e[1]} of ${outs.length} dismissals). ${({LBW:"Get forward to the pitch of the ball.",Bowled:"Tighten defence and watch the ball onto the bat.",Caught:"Keep the ball down against good lengths.","Run out":"Work on calling and running.",Stumped:"Footwork against spin.","Hit wicket":"Balance and room at the crease."})[e[0]]||""}`)}
  let A=matchStatsAgg(ms),pa=A.players.find(x=>sameName(x.name,p.name)),T=A.T;
  if(pa&&pa.ob>=12&&T.ob){let ec=pa.rc*6/pa.ob,te=T.rc*6/T.ob,n=Math.round((ec-te)/te*100);L.push(`<b>Bowling:</b> economy ${ec.toFixed(2)} against the team's ${te.toFixed(2)} (${pc(n)}, ${n<=-5?"better":n>=5?"worse":"in line"})${pa.w?`, ${pa.w} wicket${pa.w===1?"":"s"}`:""}.`)}
@@ -10984,6 +10992,12 @@ function accountPage(){
 
  <h2 class="section">App lock</h2>
  ${lockCardHtml()}
+
+ <h2 class="section">Form thresholds</h2>
+ <div class="card">
+ <div class="muted" style="font-size:var(--fs-2);margin-bottom:8px">Used by the Player form and Bowler profile tags in reports. A batter is only "In form" when their recent batting average reaches the floor for the format.</div>
+ ${[["formFloorMulti","Batting average, multi-day",40],["formFloorLtd","Batting average, limited-overs",25],["ecoCapMulti","Economy cap, multi-day (runs per over)",3],["ecoCapLtd","Economy cap, limited-overs (runs per over)",5.5]].map(x=>`<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:var(--fs-3)"><span>${x[1]}</span><input type="number" step="any" min="0" inputmode="decimal" value="${(db.settings&&db.settings[x[0]])||x[2]}" style="width:80px" onchange="db.settings.${x[0]}=Number(this.value)||${x[2]};persistQuiet()"></label>`).join("")}
+ </div>
 
  <h2 class="section">Storage</h2>
  <div class="card">
