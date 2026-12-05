@@ -8959,12 +8959,11 @@ function buildTournamentReport(forceId){
  let lHtml=matches.length?`<h2>What we learned</h2><div class="sumEdit noPrint"><textarea rows="5" onchange="tourLearnedSave('${t.id}',this)" style="width:100%">${esc(learned)}</textarea><div class="muted" style="font-size:12.5px;margin:4px 0">Written from your tournament data. Edit freely.${t.learned!==undefined?` <a href="#" onclick="tourLearnedReset('${t.id}');return false">Reset to auto text</a>`:""}</div></div><p class="printOnly" id="tourLearnedPrint" style="white-space:pre-wrap">${esc(learned)}</p>`:"";
  /* dismissal + pathway */
  let dHtml=matches.length?teamDismissalHtml(matches):"";
- let pathHtml=campPathwayHtml(sqPl);
  let notes=t.notes?`<h2>Notes</h2><div class="card"><p>${esc(t.notes)}</p></div>`:"";
  let squadOnly=(!rowsP.length&&sqPl.length)?`<h2>Squad</h2><div class="card"><p>${sqPl.map(p=>esc(p.name)).join(", ")}</p></div>`:"";
  let insHtml=insightsHtml(matches),caH=caHtml("tour:"+t.id,matches,_caO,learned);
  reportShell(`Tournament Report — ${esc(t.name)}`,`${(t.startDate||t.endDate)?esc(fmtDate(t.startDate)||"?")+" → "+esc(fmtDate(t.endDate)||"?")+" · ":""}${matches.length} match${matches.length!==1?"es":""}`,
-  `${caH}${head}${awHtml}${logHtml}${trends}${pHtml}${fHtml}${dHtml}${insHtml}${pathHtml}${notes}${selectionNotesHtml(t)}${squadOnly}${matches.length?`<div class="muted" style="font-size:12px;margin-top:10px">Figures count only matches with scores entered. Upcoming fixtures are listed for reference.</div>`:""}`);
+  `${caH}${head}${awHtml}${logHtml}${trends}${pHtml}${fHtml}${dHtml}${insHtml}${notes}${selectionNotesHtml(t)}${squadOnly}${matches.length?`<div class="muted" style="font-size:12px;margin-top:10px">Figures count only matches with scores entered. Upcoming fixtures are listed for reference.</div>`:""}`);
 }
 function seasonAnalyticsReport(){
  if(!db.seasons.length){alert("Add a season first (Teams & Seasons).");return}
