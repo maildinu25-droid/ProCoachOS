@@ -7669,7 +7669,7 @@ function tpRender(){
  ${S("bat.open","Opening stand of"," runs",10,40,10,200,"")}
  ${phB}
  ${tpMulti("bat.focus",TP_BAT_FOCUS,3,"Batting focus","Your own batting focus")}
- ${tpGroup("gbo","More batting",tpCount(p,["bat.fifties","bat.wMax","bat.batOut","bat.roMax","bat.planB","bat.scn"]),S("bat.wMax","No more than N down","",1,2,0,9,"")+S("bat.wOver","…after this many overs","",1,10,1,40,"")+tpToggle("bat.batOut","Bat out the full overs")+S("bat.roMax","Run-outs: no more than","",1,1,0,5,"")+S("bat.fifties","Fifties needed","",1,1,1,5,"")+pl("bat.planB",TP_BAT_PLANB,"If we lose early wickets")+`<textarea rows="1" style="margin-top:6px" placeholder="Scenario, e.g. if we lose 3 early, rebuild" oninput="TP.c.o.plan.bat.scn=this.value;persistQuiet()">${esc(p.bat.scn||"")}</textarea>`)}
+ ${tpGroup("gbo","More batting",tpCount(p,["bat.fifties","bat.wMax","bat.batOut","bat.roMax","bat.planB","bat.scn"]),S("bat.wMax","No more than N down","",1,2,0,9,"")+S("bat.wOver","…after this many overs","",multi?5:1,multi?30:10,1,multi?200:50,"")+tpToggle("bat.batOut","Bat out the full overs")+S("bat.roMax","Run-outs: no more than","",1,1,0,5,"")+S("bat.fifties","Fifties needed","",1,1,1,5,"")+pl("bat.planB",TP_BAT_PLANB,"If we lose early wickets")+`<textarea rows="1" style="margin-top:6px" placeholder="Scenario, e.g. if we lose 3 early, rebuild" oninput="TP.c.o.plan.bat.scn=this.value;persistQuiet()">${esc(p.bat.scn||"")}</textarea>`)}
  <h3 style="margin:16px 0 2px">Bowling</h3>
  ${S("bowl.maxPart","No opposition partnership above"," runs",10,50,20,150,"")}
  ${S("bowl.openW","Opening pair takes","+ wkts",1,2,1,6,"")}
