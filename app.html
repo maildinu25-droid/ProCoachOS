@@ -17,6 +17,7 @@
 :root{--g:#10b981;--g2:#34d399;--blue:#3b82f6;--blue2:#60a5fa;--mint:rgba(16,185,129,.15);--ink:#eef2f7;--muted:#8a95ab;--line:rgba(255,255,255,.08);--lineHover:rgba(255,255,255,.18);--label:#c3d0c9;--bg:#08121e;--surface:#0f1a2b;--surface2:#16233a;--red:#ef5350;--redTint:rgba(239,83,80,.16);--redGlow:rgba(239,83,80,.5);--shadow:0 20px 50px rgba(0,0,0,.5);--gold:#f59e0b;--goldTint:rgba(245,158,11,.16);--glassBg:rgba(255,255,255,.045);--glassBorder:rgba(255,255,255,.09)}
 html.light{--g:#0e9968;--g2:#0c7d55;--blue:#2f6fe0;--blue2:#1d54b3;--mint:rgba(14,153,104,.12);--ink:#12201a;--muted:#5c6d64;--line:rgba(10,30,20,.11);--lineHover:rgba(10,30,20,.24);--label:#33423b;--bg:#f4f6f5;--surface:#ffffff;--surface2:#eef1ef;--red:#d64540;--redTint:rgba(214,69,64,.14);--redGlow:rgba(214,69,64,.5);--shadow:0 10px 28px rgba(20,40,30,.10);--gold:#b9790c;--goldTint:rgba(185,121,12,.14);--glassBg:rgba(255,255,255,.6);--glassBorder:rgba(10,30,20,.08)}
 :root{--fs-1:10px;--fs-2:11.5px;--fs-3:12.5px;--fs-4:14px;--fs-5:15.5px;--fs-6:19px;--fs-7:24px;--fs-8:28px}
+.tpC{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:var(--fs-4);cursor:pointer}.tpC.on{background:var(--g);border-color:var(--g);color:#04170f;font-weight:600}
 *{box-sizing:border-box}body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
 .bgArt{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;opacity:1;transition:opacity .2s}
 html.light .bgArt{opacity:.45}
@@ -2387,7 +2388,7 @@ function dashBuild(c){
  let stripHtml=`<div class="dStrip">${days.map(d=>{let n=sess.filter(s=>s.date===d).length+mats.filter(m=>matchOnDate(m,d)).length+(db.events||[]).filter(e=>e.date===d).length,hasM=mats.some(m=>matchOnDate(m,d));let dt=new Date(d+"T12:00:00");return `<div class="dDay${(tab==="sch"?d===sel:d===t)?" on":""}" onclick="dashSetDay('${d}')">${dt.toLocaleDateString(undefined,{weekday:"short"}).slice(0,1)}<b>${dt.getDate()}</b><s>${hasM?icon("trophy",12):"●".repeat(Math.min(n,3))}</s></div>`}).join("")}</div>`;
  let rows=[];
  sess.filter(s=>s.date===sel).forEach(s=>{let past=s.date<t||(s.date===t&&tm(s)!==null&&en(s)<=now),need=past&&!refl(s);rows.push([s.time||"99:99",dashEv(s.time?hm(tm(s)):"—",esc(sessionLabel(s)),esc([s.duration?s.duration+" min":"",s.squad||"",drillsN(s)?drillsN(s)+" drills":""].filter(Boolean).join(" · ")||"Session"),need?"Reflect":"Open",need?`newReflectionForSession('${s.id}')`:`editSession('${s.id}')`,"")])});
- mats.filter(m=>matchOnDate(m,sel)).forEach(m=>{let k=Math.round((new Date(sel)-new Date(m.date))/86400000)+1,n=matchDayCount(m);rows.push(["00:00",dashEv("All day",esc("vs "+(m.opp||"Opposition")),esc("Match"+(m.team?" · "+m.team:"")+(n>1?` · Day ${k} of ${n}`:"")),"Open",`editMatch('${m.id}')`,"m")])});
+ mats.filter(m=>matchOnDate(m,sel)).forEach(m=>{let k=Math.round((new Date(sel)-new Date(m.date))/86400000)+1,n=matchDayCount(m);rows.push(["00:00",dashEv("All day",esc("vs "+(m.opp||"Opposition")),esc("Match"+(m.team?" · "+m.team:"")+(n>1?` · Day ${k} of ${n}`:"")),"Open",(m.date>=today()||m.plan||m.sheet)?`tpMenu('${m.id}')`:`editMatch('${m.id}')`,"m")])});
  (db.events||[]).filter(e=>e.date===sel).forEach(e=>rows.push([e.time||"98:00",dashEv(esc(e.time||"—"),esc(e.title||"Event"),icon("calendar",13)+" "+esc(e.type||"Calendar event"),"Open",`editCalEvent('${e.id}')`,"e")]));
  rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
  let schHtml=rows.length?`<div class="dSub" style="padding-top:8px">${dayLbl(sel)} · ${plural(rows.length,"item")}</div>${rows.map(r=>r[1]).join("")}<a class="dLink" onclick="go('calendar')">Open calendar ›</a>`:`<div class="dEmpty">Nothing on ${dayLbl(sel).toLowerCase()}<small>Plan a session to fill it.</small><button class="btn secondary" onclick="go('sessions');newSession()">Plan a session</button></div>`;
@@ -2809,12 +2810,15 @@ function playerGoalsReportHtml(p){
 function sugDismissed(id){let d=(db.settings&&db.settings.dismissedSugg)||{};return !!d[id]}
 function sugDismiss(id){db.settings.dismissedSugg=db.settings.dismissedSugg||{};db.settings.dismissedSugg[id]=today();save()}
 function sugTeamMatches(team,n){return uspByDate(db.matches.filter(m=>!team||m.team===team)).slice(-(n||8))}
+function t0x(t){return today()}
 function smartSuggestions(){
  let out=[],t=today(),dayMs=86400000,plus=d=>new Date(new Date(t+"T00:00:00Z").getTime()+d*dayMs).toISOString().slice(0,10);
  // upcoming match with nothing planned
  db.matches.filter(m=>m.date>=t&&m.date<=plus(3)).forEach(m=>{
   let has=activeSessions().some(s=>s.date>=t&&s.date<m.date&&(!m.team||s.squad===m.team));
+  if(!m.plan)out.push({id:"noplan-"+m.id,pr:1,text:`No match plan yet for ${m.opp?"the match vs "+m.opp:"the match"} on ${fmtDate(m.date)}.`,action:"tpOpen('m:"+m.id+"')"});
   if(!has)out.push({id:"nomatchprep-"+m.id,pr:1,text:`${m.opp?"Match vs "+m.opp:"A match"} on ${fmtDate(m.date)} and no session planned before it.`,action:"go('sessions');newSession()"})});
+ db.tournaments.forEach(t=>(t.fixtures||[]).filter(f=>f.date>=t0x(t)&&f.date<=plus(3)&&!f.plan&&!db.matches.some(m=>m.tournamentId===t.id&&m.date===f.date)).forEach(f=>out.push({id:"noplan-f-"+f.id,pr:1,text:`No match plan yet for ${f.opponent?"vs "+f.opponent:"the fixture"} on ${fmtDate(f.date)}.`,action:"tpOpen('f:"+t.id+":"+f.id+"')"})));
  // delegated sessions with no debrief
  activeSessions().filter(s=>s.ledBy&&s.date<t&&s.date>=plus(-14)&&!db.reflections.some(r=>r.sessionId===s.id)).slice(0,2).forEach(s=>
   out.push({id:"nodebrief-"+s.id,pr:2,text:`${s.ledByName||s.ledBy}'s session on ${fmtDate(s.date)} has no debrief yet.`,action:"go('reflections');newReflection()"}));
@@ -7089,8 +7093,8 @@ function matchCardHtml(m,slim){
  let linkedReflection=db.reflections.find(r=>r.matchId===m.id);
  let showReflectionStatus=(m.date||"")<=today();
  if(slim){let o=matchResultOutcome(m),L={Win:"W",Loss:"L",Draw:"D",NR:"NR"}[o]||"–";
-  return `<div class="card sRow" style="padding:10px 12px"><div role="button" tabindex="0" onclick="sessToggle(this)" style="display:flex;align-items:center;gap:10px;cursor:pointer"><span class="rBadge ${L}" title="${esc(o)}">${L}</span><div style="flex:1;min-width:0"><b>${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")}</b><div class="muted" style="font-size:var(--fs-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(fmtDate(m.date||""))}${m.scoreLine?" · "+esc(m.scoreLine):m.result?" · "+esc(m.result):""}</div></div><span class="muted sChev">›</span></div><div class="sDet" style="display:none"><p>${esc(m.result||"No result recorded")}</p>${(()=>{let L=matchActionItems(m).filter(a=>a.text),o=L.filter(a=>!a.done).length;return L.length?`<div class="muted" style="font-size:var(--fs-3)">${o?o+" of "+L.length+" training action"+(L.length!==1?"s":"")+" open":"All "+L.length+" training action"+(L.length!==1?"s":"")+" done"}</div>`:""})()}${m.scoreLine?`<div class="muted"><b>${esc(m.scoreLine)}</b></div>`:""}${scoreSummaryHtml(m)}${!m.scoreLine&&((m.battingReview&&m.battingReview.length)||(m.bowlingReview&&m.bowlingReview.length))?`<div class="muted">${(m.battingReview&&m.battingReview.length)?m.battingReview.length+" batting entries":""}${(m.battingReview&&m.battingReview.length)&&(m.bowlingReview&&m.bowlingReview.length)?" · ":""}${(m.bowlingReview&&m.bowlingReview.length)?m.bowlingReview.length+" bowling entries":""}</div>`:""}${showReflectionStatus?`<div style="margin-top:6px">${linkedReflection?`<span class="tag" style="cursor:pointer" onclick="editReflection('${linkedReflection.id}')">✓ Reflected</span>`:`<span class="tag" style="background:var(--redTint);color:var(--red);cursor:pointer" onclick="newReflectionForMatch('${m.id}')">Reflection pending</span>`}</div>`:""}<div class="toolbar" style="margin-top:10px"><button class="btn secondary" onclick="matchReportView('${m.id}')">Report</button><button class="btn secondary iconBtn" title="Edit" onclick="editMatch('${m.id}')">${icon("edit",17)}</button><button class="btn secondary iconBtn" title="Duplicate" onclick="duplicateMatch('${m.id}')">${icon("copy",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delMatch('${m.id}')">${icon("trash",17)}</button></div></div></div>`}
- return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><b>${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")}</b><div class="muted">${esc(m.endDate&&m.endDate>m.date?matchDateStr(m):(m.date||""))}${matchDayCount(m)>1?" · "+matchDayCount(m)+" days":""} ${m.venue?"· "+esc(m.venue):""} ${m.format?"· "+esc(m.format):""}</div></div><span class="tag">${esc(matchResultOutcome(m))}</span></div><p>${esc(m.result||"No result recorded")}</p>${(()=>{let L=matchActionItems(m).filter(a=>a.text),o=L.filter(a=>!a.done).length;return L.length?`<div class="muted" style="font-size:var(--fs-3)">${o?o+" of "+L.length+" training action"+(L.length!==1?"s":"")+" open":"All "+L.length+" training action"+(L.length!==1?"s":"")+" done"}</div>`:""})()}${m.scoreLine?`<div class="muted"><b>${esc(m.scoreLine)}</b></div>`:""}${scoreSummaryHtml(m)}${!m.scoreLine&&((m.battingReview&&m.battingReview.length)||(m.bowlingReview&&m.bowlingReview.length))?`<div class="muted">${(m.battingReview&&m.battingReview.length)?m.battingReview.length+" batting entries":""}${(m.battingReview&&m.battingReview.length)&&(m.bowlingReview&&m.bowlingReview.length)?" · ":""}${(m.bowlingReview&&m.bowlingReview.length)?m.bowlingReview.length+" bowling entries":""}</div>`:""}${showReflectionStatus?`<div style="margin-top:6px">${linkedReflection?`<span class="tag" style="cursor:pointer" onclick="editReflection('${linkedReflection.id}')">✓ Reflected</span>`:`<span class="tag" style="background:var(--redTint);color:var(--red);cursor:pointer" onclick="newReflectionForMatch('${m.id}')">Reflection pending</span>`}</div>`:""}<div class="toolbar" style="margin-top:10px"><button class="btn secondary" onclick="matchReportView('${m.id}')">Report</button><button class="btn secondary iconBtn" title="Edit" onclick="editMatch('${m.id}')">${icon("edit",17)}</button><button class="btn secondary iconBtn" title="Duplicate" onclick="duplicateMatch('${m.id}')">${icon("copy",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delMatch('${m.id}')">${icon("trash",17)}</button></div></div>`;
+  return `<div class="card sRow" style="padding:10px 12px"><div role="button" tabindex="0" onclick="sessToggle(this)" style="display:flex;align-items:center;gap:10px;cursor:pointer"><span class="rBadge ${L}" title="${esc(o)}">${L}</span><div style="flex:1;min-width:0"><b>${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")}</b><div class="muted" style="font-size:var(--fs-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(fmtDate(m.date||""))}${m.scoreLine?" · "+esc(m.scoreLine):m.result?" · "+esc(m.result):""}</div></div><span class="muted sChev">›</span></div><div class="sDet" style="display:none"><p>${esc(m.result||"No result recorded")}</p>${(()=>{let L=matchActionItems(m).filter(a=>a.text),o=L.filter(a=>!a.done).length;return L.length?`<div class="muted" style="font-size:var(--fs-3)">${o?o+" of "+L.length+" training action"+(L.length!==1?"s":"")+" open":"All "+L.length+" training action"+(L.length!==1?"s":"")+" done"}</div>`:""})()}${m.scoreLine?`<div class="muted"><b>${esc(m.scoreLine)}</b></div>`:""}${scoreSummaryHtml(m)}${!m.scoreLine&&((m.battingReview&&m.battingReview.length)||(m.bowlingReview&&m.bowlingReview.length))?`<div class="muted">${(m.battingReview&&m.battingReview.length)?m.battingReview.length+" batting entries":""}${(m.battingReview&&m.battingReview.length)&&(m.bowlingReview&&m.bowlingReview.length)?" · ":""}${(m.bowlingReview&&m.bowlingReview.length)?m.bowlingReview.length+" bowling entries":""}</div>`:""}${showReflectionStatus?`<div style="margin-top:6px">${linkedReflection?`<span class="tag" style="cursor:pointer" onclick="editReflection('${linkedReflection.id}')">✓ Reflected</span>`:`<span class="tag" style="background:var(--redTint);color:var(--red);cursor:pointer" onclick="newReflectionForMatch('${m.id}')">Reflection pending</span>`}</div>`:""}<div class="toolbar" style="margin-top:10px;flex-wrap:wrap"><button class="btn secondary" onclick="matchReportView('${m.id}')">Report</button>${tpBtns(m)}<button class="btn secondary iconBtn" title="Edit" onclick="editMatch('${m.id}')">${icon("edit",17)}</button><button class="btn secondary iconBtn" title="Duplicate" onclick="duplicateMatch('${m.id}')">${icon("copy",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delMatch('${m.id}')">${icon("trash",17)}</button></div></div></div>`}
+ return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><b>${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")}</b><div class="muted">${esc(m.endDate&&m.endDate>m.date?matchDateStr(m):(m.date||""))}${matchDayCount(m)>1?" · "+matchDayCount(m)+" days":""} ${m.venue?"· "+esc(m.venue):""} ${m.format?"· "+esc(m.format):""}</div></div><span class="tag">${esc(matchResultOutcome(m))}</span></div><p>${esc(m.result||"No result recorded")}</p>${(()=>{let L=matchActionItems(m).filter(a=>a.text),o=L.filter(a=>!a.done).length;return L.length?`<div class="muted" style="font-size:var(--fs-3)">${o?o+" of "+L.length+" training action"+(L.length!==1?"s":"")+" open":"All "+L.length+" training action"+(L.length!==1?"s":"")+" done"}</div>`:""})()}${m.scoreLine?`<div class="muted"><b>${esc(m.scoreLine)}</b></div>`:""}${scoreSummaryHtml(m)}${!m.scoreLine&&((m.battingReview&&m.battingReview.length)||(m.bowlingReview&&m.bowlingReview.length))?`<div class="muted">${(m.battingReview&&m.battingReview.length)?m.battingReview.length+" batting entries":""}${(m.battingReview&&m.battingReview.length)&&(m.bowlingReview&&m.bowlingReview.length)?" · ":""}${(m.bowlingReview&&m.bowlingReview.length)?m.bowlingReview.length+" bowling entries":""}</div>`:""}${showReflectionStatus?`<div style="margin-top:6px">${linkedReflection?`<span class="tag" style="cursor:pointer" onclick="editReflection('${linkedReflection.id}')">✓ Reflected</span>`:`<span class="tag" style="background:var(--redTint);color:var(--red);cursor:pointer" onclick="newReflectionForMatch('${m.id}')">Reflection pending</span>`}</div>`:""}<div class="toolbar" style="margin-top:10px;flex-wrap:wrap"><button class="btn secondary" onclick="matchReportView('${m.id}')">Report</button>${tpBtns(m)}<button class="btn secondary iconBtn" title="Edit" onclick="editMatch('${m.id}')">${icon("edit",17)}</button><button class="btn secondary iconBtn" title="Duplicate" onclick="duplicateMatch('${m.id}')">${icon("copy",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delMatch('${m.id}')">${icon("trash",17)}</button></div></div>`;
 }
 
 const DISMISSAL_TYPES=["Not out","Bowled","Caught","Caught behind","Caught and bowled","LBW","Run out","Stumped","Hit wicket","Retired out","Retired hurt","Timed out","Obstructing the field","Handled the ball","Hit the ball twice","Other"];
@@ -7499,8 +7503,209 @@ function logMatchFromFixture(tournamentId,fixtureId){
  let t=db.tournaments.find(x=>x.id===tournamentId);if(!t)return;
  let f=(t.fixtures||[]).find(x=>x.id===fixtureId);if(!f)return;
  let squadNames=(t.squadPlayerIds||[]).map(id=>{let p=db.players.find(x=>x.id===id);return p?p.name:null}).filter(Boolean);
- openMatchForm({date:f.date||today(),opp:f.opponent||"",venue:f.venue||"",tournamentId:t.id,playingXI:squadNames},"new");
+ window._tpPend={tid:t.id,sheet:f.sheet,plan:f.plan};openMatchForm({date:f.date||today(),opp:f.opponent||"",venue:f.venue||"",tournamentId:t.id,playingXI:(f.sheet&&f.sheet.order&&f.sheet.order.length)?f.sheet.order.slice():squadNames},"new");
 }
+// ===== v199: Team sheet, Match plan, Plan vs result =====
+const TP_BAT_FOCUS=["Convert 30s into 50s","Rotate the strike","Leave well early","Play spin late","Partnerships of 50+","Rebuild after a wicket"];
+const TP_BOWL_FOCUS=["Fuller length","Bowl at the stumps","Dry up the runs","Short ball plan","No extras","Catching","Run-out chances"];
+const TP_FIELDS=["Attacking (3 slips + gully)","Standard","Defensive","Spin field"];
+const TP_OPP_TAGS=["Drives on the up","Weak vs spin","Weak vs short ball","Hits straight","Slow starters","Strong at the death","Quick between wickets"];
+const TP_MSGS=["Stay patient","Back each other","Be loud in the field","Win the first hour","Win every session","Take every chance","Respect the umpire"];
+let TP=null; // {ref,c,mode}
+function tpCtx(ref){
+ let p=String(ref).split(":");
+ if(p[0]==="m"){let m=db.matches.find(x=>x.id===p[1]);if(!m)return null;
+  let pool=activePlayers().filter(x=>!isReleased(x)&&(!m.team||x.team===m.team)).map(x=>x.name);
+  (m.playingXI||[]).forEach(n=>{if(!pool.some(q=>sameName(q,n)))pool.push(n)});
+  if(!pool.length)pool=activePlayers().map(x=>x.name);
+  return {kind:"m",o:m,team:m.team||"",opp:m.opp||"",date:m.date||"",venue:m.venue||"",multi:MULTI_DAY_FMT(m.format),pool,tname:(m.tournamentId&&(db.tournaments.find(t=>t.id===m.tournamentId)||{}).name)||""}}
+ let t=db.tournaments.find(x=>x.id===p[1]);if(!t)return null;let f=(t.fixtures||[]).find(x=>x.id===p[2]);if(!f)return null;
+ let pool=(t.squadPlayerIds||[]).map(id=>{let q=db.players.find(x=>x.id===id);return q?q.name:null}).filter(Boolean);
+ if(!pool.length)pool=activePlayers().filter(x=>!isReleased(x)).map(x=>x.name);
+ return {kind:"f",o:f,team:t.team||"",opp:f.opponent||"",date:f.date||"",venue:f.venue||"",multi:MULTI_DAY_FMT(t.format),pool,tname:t.name||"",t}}
+function tpCoach(){let n=String(coachDisplayName()||"").trim();return /^coach\b/i.test(n)?n:"Coach "+n}
+function tpGet(o,path){return path.split(".").reduce((a,k)=>a==null?a:a[k],o)}
+function tpSet(o,path,v){let ks=path.split("."),a=o;ks.slice(0,-1).forEach(k=>{if(!a[k]||typeof a[k]!=="object")a[k]={};a=a[k]});a[ks[ks.length-1]]=v}
+function tpHist(c){let ms=sugTeamMatches(c.team,6).filter(m=>(m.date||"")<(c.date||"9999")&&m!==c.o);return ms}
+function tpBase(c){
+ let ms=tpHist(c),fr=[],eco=[],ct=[0,0];
+ ms.forEach(m=>{let t=matchTotals(m);if(t){if(t.fr)fr.push(t.fr);if(t.ab&&t.ar)eco.push(t.ar/(t.ab/6))}ct[0]+=+m.taken||0;ct[1]+=+m.missed||0});
+ let av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+ return {n:ms.length,total:fr.length?Math.round(av(fr)/10)*10:0,eco:eco.length?Math.round(av(eco)*10)/10:0,catchPct:(ct[0]+ct[1])>=5?Math.round(ct[0]*100/(ct[0]+ct[1])):null}}
+function tpSuggest(c){
+ let ms=tpHist(c),out=[],b=tpBase(c);if(!ms.length)return out;
+ let starts=0,f50=0;ms.forEach(m=>(m.battingReview||[]).forEach(r=>{let n=+r.runs||0;if(n>=30)starts++;if(n>=50)f50++}));
+ if(starts>=4&&f50/starts<.4)out.push({t:"Convert 30s into 50s",h:f50+" fifties from "+starts+" starts of 30+ in last "+ms.length,w:"bat.focus"});
+ if(b.catchPct!==null&&b.catchPct<85)out.push({t:"Catching",h:"Catch rate "+b.catchPct+"% in last "+ms.length,w:"bowl.focus"});
+ if(b.eco&&b.eco>(c.multi?3.5:5.5))out.push({t:"Dry up the runs",h:"Economy "+b.eco.toFixed(1)+" in last "+ms.length,w:"bowl.focus"});
+ let lost=ms.filter(m=>matchResultOutcome(m)==="Loss").length;
+ if(lost>=2)out.push({t:"Win every session",h:"Lost "+lost+" of last "+ms.length,w:"msgs"});
+ return out}
+function tpOppPrev(c){
+ if(!c.opp)return null;
+ let ms=db.matches.filter(m=>m!==c.o&&sameName(m.opp||"",c.opp)&&m.plan&&m.plan.opp&&(m.plan.opp.note||(m.plan.opp.tags||[]).length)&&(m.date||"")<(c.date||"9999")).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ return ms[0]||null}
+function tpMenu(id){
+ let m=db.matches.find(x=>x.id===id);if(!m)return;let past=(m.date||"")<=today();
+ modal(`<div class="sheetHead"><h2>${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")}</h2><button class="x" onclick="closeM()">×</button></div><p class="muted">${esc(fmtDate(m.date||""))}${m.venue?" · "+esc(m.venue):""}</p>
+ <div style="display:grid;gap:8px"><button class="btn secondary" onclick="tsOpen('m:${m.id}')">${icon("players",16)} Team sheet${m.sheet?" ✓":""}</button><button class="btn secondary" onclick="tpOpen('m:${m.id}')">${icon("target",16)} Match plan${m.plan?" ✓":""}</button>${m.plan?`<button class="btn secondary" onclick="tvOpen('${m.id}')">${icon("check",16)} Plan vs result</button>`:""}<button class="btn secondary" onclick="closeM();editMatch('${m.id}')">${icon("edit",16)} ${past?"Open / edit match":"Edit match"}</button></div>`)}
+function tpBtns(m){let up=(m.date||"")>=today();let b="";
+ if(up||m.sheet)b+=`<button class="btn secondary" onclick="tsOpen('m:${m.id}')">Team sheet${m.sheet?" ✓":""}</button>`;
+ if(up||m.plan)b+=`<button class="btn secondary" onclick="tpOpen('m:${m.id}')">Match plan${m.plan?" ✓":""}</button>`;
+ if(m.plan&&(m.date||"")<=today())b+=`<button class="btn secondary" onclick="tvOpen('${m.id}')">Plan vs result</button>`;
+ return b}
+// ---------- Team sheet ----------
+function tsOpen(ref){
+ let c=tpCtx(ref);if(!c)return;let o=c.o;
+ if(!o.sheet)o.sheet={order:(c.kind==="m"&&o.playingXI&&o.playingXI.length?o.playingXI.slice(0,11):[]),res:[],rep:"",start:"",venue:c.venue,notes:"",cap:"",wk:"",twelfth:""};
+ if(!o.sheet.res)o.sheet.res=[];
+ TP={ref,c,mode:"sheet"};tsRender()}
+function tsRender(){
+ let {c}=TP,s=c.o.sheet,inXI=n=>s.order.some(x=>sameName(x,n)),inRes=n=>s.res.some(x=>sameName(x,n));
+ let rows=s.order.map((n,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)"><b style="width:22px;text-align:right">${i+1}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(n)}</span><button type="button" class="btn ${sameName(s.cap,n)?"primary":"secondary"}" style="min-width:40px;min-height:40px;padding:0 8px" onclick="tsCW('cap',${i})">C</button><button type="button" class="btn ${sameName(s.wk,n)?"primary":"secondary"}" style="min-width:44px;min-height:40px;padding:0 8px" onclick="tsCW('wk',${i})">WK</button><button type="button" class="btn secondary iconBtn" aria-label="Move up" style="min-width:40px;min-height:40px" onclick="tsMove(${i},-1)">▲</button><button type="button" class="btn secondary iconBtn" aria-label="Move down" style="min-width:40px;min-height:40px" onclick="tsMove(${i},1)">▼</button><button type="button" class="btn danger iconBtn" aria-label="Remove" style="min-width:40px;min-height:40px" onclick="tsRm(${i})">×</button></div>`).join("");
+ let pool=c.pool.filter(n=>!inXI(n)).map(n=>`<span style="display:inline-flex;gap:0;margin:0 6px 6px 0"><button type="button" class="tpC${inRes(n)?" on":""}" onclick="tsAdd(${JSON.stringify(n).replace(/"/g,"&quot;")})">+ ${esc(n)}</button><button type="button" class="tpC${inRes(n)?" on":""}" style="border-left:0;padding:0 8px" title="Reserve" onclick="tsRes(${JSON.stringify(n).replace(/"/g,"&quot;")})">R</button></span>`).join("");
+ let opts=(v)=>`<option value="">None</option>`+c.pool.filter(n=>!inXI(n)).map(n=>`<option ${sameName(v,n)?"selected":""}>${esc(n)}</option>`).join("");
+ modal(`<div class="sheetHead"><h2>Team sheet</h2><button class="x" onclick="tsDone()">×</button></div>
+ <p class="muted" style="margin-top:0">${esc(c.team||"My Team")} vs ${esc(c.opp||"Opposition")} · ${esc(fmtDate(c.date||""))}</p>
+ <div class="row2"><label>Report time<input type="time" value="${esc(s.rep)}" oninput="TP.c.o.sheet.rep=this.value;persistQuiet()"></label><label>Start time<input type="time" value="${esc(s.start)}" oninput="TP.c.o.sheet.start=this.value;persistQuiet()"></label></div>
+ <label>Venue<input value="${esc(s.venue)}" oninput="TP.c.o.sheet.venue=this.value;persistQuiet()"></label>
+ <h3 style="margin:14px 0 4px">Playing XI <span class="muted" style="font-weight:400">(${s.order.length}/11, batting order)</span></h3>
+ ${rows||`<p class="muted">Tap players below to add them in batting order.</p>`}
+ <h3 style="margin:14px 0 6px">Squad <span class="muted" style="font-weight:400">tap + to add, R to mark reserve</span></h3><div>${pool||`<span class="muted">Everyone is in the XI.</span>`}</div>
+ <label style="margin-top:8px">12th man<select onchange="TP.c.o.sheet.twelfth=this.value;persistQuiet()">${opts(s.twelfth)}${s.twelfth&&!inXI(s.twelfth)&&!c.pool.some(n=>sameName(n,s.twelfth))?`<option selected>${esc(s.twelfth)}</option>`:""}</select></label>
+ <label>Notes for the team<textarea rows="3" placeholder="Kit, food, travel, anything to bring" oninput="TP.c.o.sheet.notes=this.value;persistQuiet()">${esc(s.notes)}</textarea></label>
+ <div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" onclick="tsImage()">Share as image</button><button class="btn secondary" onclick="tsPrint()">Print / PDF</button>${c.kind==="m"?`<button class="btn secondary" onclick="tsAsXI()">Save as match XI</button>`:""}<button class="btn secondary" onclick="tsDone()">Done</button></div>`)}
+function tsDone(){closeM();save()}
+function tsAdd(n){let s=TP.c.o.sheet;if(s.order.length>=11){alert("The XI is full. Remove someone first.");return}s.res=s.res.filter(x=>!sameName(x,n));s.order.push(n);persistQuiet();tsRender()}
+function tsRes(n){let s=TP.c.o.sheet;s.res=s.res.some(x=>sameName(x,n))?s.res.filter(x=>!sameName(x,n)):s.res.concat(n);persistQuiet();tsRender()}
+function tsRm(i){let s=TP.c.o.sheet,n=s.order[i];s.order.splice(i,1);if(sameName(s.cap,n))s.cap="";if(sameName(s.wk,n))s.wk="";persistQuiet();tsRender()}
+function tsMove(i,d){let a=TP.c.o.sheet.order,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];persistQuiet();tsRender()}
+function tsCW(k,i){let s=TP.c.o.sheet,n=s.order[i];s[k]=sameName(s[k],n)?"":n;persistQuiet();tsRender()}
+function tsAsXI(){let c=TP.c;if(c.kind!=="m")return;c.o.playingXI=c.o.sheet.order.slice();persistQuiet();alert("Saved as the playing XI for this match.")}
+function tsLines(c){let s=c.o.sheet;return s.order.map((n,i)=>({n:n,no:i+1,cap:sameName(s.cap,n),wk:sameName(s.wk,n)}))}
+function tsRenderCanvas(c){
+ let s=c.o.sheet,L=tsLines(c),W=1080,pad=56,rowH=64;
+ let tmp=document.createElement("canvas").getContext("2d");
+ let wrap=(txt,font,maxW)=>{tmp.font=font;let out=[];String(txt||"").split("\n").forEach(par=>{let line="";par.split(" ").forEach(w=>{let t=line?line+" "+w:w;if(tmp.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});return out};
+ let nl=wrap(s.notes,"28px sans-serif",W-2*pad-40).filter((x,i,a)=>x||a.length>1);if(!String(s.notes||"").trim())nl=[];
+ let extra=[];if(s.twelfth)extra.push("12th man: "+s.twelfth);if(s.res&&s.res.length)extra.push("Reserves: "+s.res.join(", "));
+ let el=wrap(extra.join("   ·   "),"28px sans-serif",W-2*pad);if(!extra.length)el=[];
+ let H=300+L.length*rowH+(el.length?el.length*38+30:0)+(nl.length?nl.length*38+90:0)+110;
+ let cv=document.createElement("canvas");cv.width=W;cv.height=H;let g=cv.getContext("2d");
+ g.fillStyle="#fff";g.fillRect(0,0,W,H);
+ g.fillStyle="#0e7a50";g.fillRect(0,0,W,190);
+ g.fillStyle="#fff";g.font="bold 54px sans-serif";g.textBaseline="alphabetic";g.fillText(((c.team||"My Team")+" vs "+(c.opp||"Opposition")).slice(0,34),pad,95);
+ g.font="30px sans-serif";g.fillStyle="rgba(255,255,255,.9)";g.fillText((c.tname?c.tname+" · ":"")+"Team sheet",pad,145);
+ g.fillStyle="#f1f5f2";g.fillRect(0,190,W,110);
+ let info=[["Date",fmtDate(c.date||"")],["Report",s.rep||"–"],["Start",s.start||"–"],["Venue",s.venue||c.venue||"–"]],cw=(W-2*pad)/4;
+ info.forEach((p,i)=>{g.fillStyle="#6b7a72";g.font="22px sans-serif";g.fillText(p[0].toUpperCase(),pad+i*cw,235);g.fillStyle="#111";g.font="bold 28px sans-serif";let v=String(p[1]);while(g.measureText(v).width>cw-12&&v.length>3)v=v.slice(0,-2);g.fillText(v,pad+i*cw,275)});
+ let y=300;
+ L.forEach((r,i)=>{if(i%2===0){g.fillStyle="#f7faf8";g.fillRect(0,y,W,rowH)}g.fillStyle="#0e7a50";g.font="bold 30px sans-serif";g.fillText(String(r.no),pad,y+42);g.fillStyle="#111";g.font="32px sans-serif";g.fillText(r.n,pad+64,y+42);
+  let x=W-pad;[r.wk?"WK":null,r.cap?"C":null].filter(Boolean).forEach(tg=>{g.font="bold 22px sans-serif";let tw=g.measureText(tg).width+24;x-=tw;g.fillStyle="#0e7a50";g.beginPath();g.roundRect?g.roundRect(x,y+14,tw,36,18):g.rect(x,y+14,tw,36);g.fill();g.fillStyle="#fff";g.fillText(tg,x+12,y+40);x-=10});y+=rowH});
+ if(!L.length){g.fillStyle="#6b7a72";g.font="28px sans-serif";g.fillText("Playing XI to be announced",pad,y+42);y+=rowH}
+ y+=30;
+ if(el.length){g.fillStyle="#333";g.font="28px sans-serif";el.forEach(t=>{g.fillText(t,pad,y+10);y+=38});y+=20}
+ if(nl.length){g.fillStyle="#fff8e6";g.strokeStyle="#f0d58a";g.lineWidth=2;let bh=nl.length*38+50;g.fillRect(pad,y,W-2*pad,bh);g.strokeRect(pad,y,W-2*pad,bh);g.fillStyle="#7a5a00";g.font="bold 22px sans-serif";g.fillText("NOTES",pad+20,y+34);g.fillStyle="#222";g.font="28px sans-serif";nl.forEach((t,i)=>g.fillText(t,pad+20,y+74+i*38));y+=bh+30}
+ g.fillStyle="#6b7a72";g.font="24px sans-serif";g.fillText(tpCoach()+"  ·  Made with ProCoach OS",pad,H-44);
+ return cv}
+async function tsImage(){
+ let c=TP.c,cv;try{cv=tsRenderCanvas(c)}catch(e){alert("Could not make the image: "+e.message);return}
+ let blob=await new Promise(res=>cv.toBlob(res,"image/png"));if(!blob){alert("Could not make the image.");return}
+ let name=("team-sheet-"+(c.opp||"match")).replace(/[^\w\-]+/g,"_")+".png",file=new File([blob],name,{type:"image/png"});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Team sheet"});return}}catch(e){if(e&&e.name==="AbortError")return}
+ let url=URL.createObjectURL(blob);
+ modal(`<div class="sheetHead"><h2>Team sheet image</h2><button class="x" onclick="tsOpen(TP.ref)">×</button></div><p class="muted">Save it, or press and hold the image to share it.</p><img src="${url}" alt="Team sheet" style="width:100%;border:1px solid var(--line);border-radius:8px;background:#fff"><a class="btn primary full" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="${url}" download="${esc(name)}">Download image</a>`)}
+function tsPrint(){
+ let c=TP.c,s=c.o.sheet,L=tsLines(c);
+ let body=`<h2>Match details</h2><table><tbody><tr><td>Date</td><td>${esc(fmtDate(c.date||""))}</td></tr><tr><td>Report time</td><td>${esc(s.rep||"–")}</td></tr><tr><td>Start time</td><td>${esc(s.start||"–")}</td></tr><tr><td>Venue</td><td>${esc(s.venue||c.venue||"–")}</td></tr></tbody></table><h2>Playing XI</h2><table><thead><tr><th>#</th><th>Player</th><th></th></tr></thead><tbody>${L.map(r=>`<tr><td>${r.no}</td><td>${esc(r.n)}</td><td>${[r.cap?"Captain":"",r.wk?"Wicketkeeper":""].filter(Boolean).join(", ")}</td></tr>`).join("")}</tbody></table>${s.twelfth?`<p>12th man: <b>${esc(s.twelfth)}</b></p>`:""}${s.res&&s.res.length?`<p>Reserves: ${esc(s.res.join(", "))}</p>`:""}${s.notes?`<h2>Notes</h2><p>${esc(s.notes).replace(/\n/g,"<br>")}</p>`:""}`;
+ reportShell("Team sheet",esc((c.team||"My Team")+" vs "+(c.opp||"Opposition")+" · "+fmtDate(c.date||"")),body,"tsOpen(TP.ref)")}
+// ---------- Match plan ----------
+function tpOpen(ref){
+ let c=tpCtx(ref);if(!c)return;let o=c.o;
+ if(!o.plan)o.plan={bat:{focus:[]},bowl:{focus:[]},opp:{tags:[],note:""},msgs:[],v:{}};
+ ["bat","bowl"].forEach(k=>{if(!o.plan[k])o.plan[k]={};if(!o.plan[k].focus)o.plan[k].focus=[]});if(!o.plan.opp)o.plan.opp={tags:[],note:""};if(!o.plan.opp.tags)o.plan.opp.tags=[];if(!o.plan.msgs)o.plan.msgs=[];if(!o.plan.v)o.plan.v={};
+ TP={ref,c,mode:"plan"};tpRender()}
+function tpChips(path,list,max){let cur=tpGet(TP.c.o.plan,path)||[];
+ return `<div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(t=>`<button type="button" class="tpC${cur.includes(t)?" on":""}" onclick="tpTog('${path}',${JSON.stringify(t).replace(/"/g,"&quot;")},${max})">${esc(t)}</button>`).join("")}${cur.filter(t=>!list.includes(t)).map(t=>`<button type="button" class="tpC on" onclick="tpTog('${path}',${JSON.stringify(t).replace(/"/g,"&quot;")},${max})">${esc(t)} ×</button>`).join("")}</div>`}
+function tpStepper(path,label,unit,step,def,min,max,hint){let v=tpGet(TP.c.o.plan,path);let has=v!==undefined&&v!=="";
+ return `<div style="display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap"><span style="min-width:104px">${label}</span><button type="button" class="btn secondary" style="min-width:44px;min-height:44px" onclick="tpStep('${path}',-${step},${def},${min},${max})">−</button><b style="min-width:64px;text-align:center">${has?v+unit:"Off"}</b><button type="button" class="btn secondary" style="min-width:44px;min-height:44px" onclick="tpStep('${path}',${step},${def},${min},${max})">+</button>${has?`<button type="button" class="btn secondary" style="min-height:44px;min-width:56px;padding:0 10px" onclick="tpSetV('${path}','')">Clear</button>`:""}${hint?`<span class="muted" style="font-size:var(--fs-3)">${esc(hint)}</span>`:""}</div>`}
+function tpStep(path,d,def,min,max){let p=TP.c.o.plan,v=tpGet(p,path);v=(v===undefined||v==="")?def:Math.max(min,Math.min(max,(+v)+d));tpSet(p,path,v);persistQuiet();tpRender()}
+function tpSetV(path,v){tpSet(TP.c.o.plan,path,v);persistQuiet();tpRender()}
+function tpTog(path,t,max){let p=TP.c.o.plan,cur=(tpGet(p,path)||[]).slice();let i=cur.indexOf(t);if(i>-1)cur.splice(i,1);else{if(max&&cur.length>=max){alert("Pick up to "+max+".");return}cur.push(t)}tpSet(p,path,cur);persistQuiet();tpRender()}
+function tpAddCustom(path,max){let el=document.getElementById("tpCustom_"+path.replace(/\./g,"_"));if(!el||!el.value.trim())return;let v=el.value.trim(),p=TP.c.o.plan,cur=(tpGet(p,path)||[]).slice();if(max&&cur.length>=max){alert("Pick up to "+max+".");return}cur.push(v);tpSet(p,path,cur);persistQuiet();tpRender()}
+function tpCustomBox(path,ph,max){let id="tpCustom_"+path.replace(/\./g,"_");return `<div style="display:flex;gap:6px;margin-top:8px"><input id="${id}" placeholder="${esc(ph)}" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();tpAddCustom('${path}',${max||0})}"><button type="button" class="btn secondary" style="min-height:44px" onclick="tpAddCustom('${path}',${max||0})">Add</button></div>`}
+function tpRender(){
+ let {c}=TP,p=c.o.plan,b=tpBase(c),sg=tpSuggest(c),prev=tpOppPrev(c),multi=c.multi;
+ let sgHtml=sg.length?`<div class="card" style="margin:10px 0;background:var(--mint)"><b>Suggested from your last ${b.n} matches</b><div style="margin-top:6px">${sg.map(s=>{let on=(tpGet(p,s.w)||[]).includes(s.t);return `<div style="display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap"><button type="button" class="tpC${on?" on":""}" onclick="tpTog('${s.w}',${JSON.stringify(s.t).replace(/"/g,"&quot;")},${s.w==="msgs"?3:3})">${on?"✓ ":"+ "}${esc(s.t)}</button><span class="muted" style="font-size:var(--fs-3)">${esc(s.h)}</span></div>`}).join("")}</div></div>`:(b.n?"":`<p class="muted" style="font-size:var(--fs-3)">Suggestions appear once this team has a few matches logged.</p>`);
+ let pool=c.pool,opSel=(path)=>{let v=tpGet(p,path)||"";return `<select style="min-height:44px" onchange="tpSetV('${path}',this.value)"><option value="">Choose</option>${pool.map(n=>`<option ${sameName(v,n)?"selected":""}>${esc(n)}</option>`).join("")}</select>`};
+ modal(`<div class="sheetHead"><h2>Match plan</h2><button class="x" onclick="tpDone()">×</button></div>
+ <p class="muted" style="margin-top:0">${esc(c.team||"My Team")} vs ${esc(c.opp||"Opposition")} · ${esc(fmtDate(c.date||""))} · ${multi?"Multi-day":"Limited overs"}</p>${sgHtml}
+ <h3 style="margin:14px 0 4px">Batting</h3>
+ ${tpStepper("bat.total","Target total"," runs",multi?20:10,b.total||(multi?250:150),20,700,b.total?"Recent average "+b.total:"")}
+ ${tpStepper("bat.fifties","Fifties needed",""   ,1,1,1,5,"")}
+ ${multi?tpStepper("bat.declare","Declare at"," runs",20,300,50,800,""):""}
+ <div class="muted" style="font-size:var(--fs-3);margin:8px 0 4px">Focus (up to 3)</div>${tpChips("bat.focus",TP_BAT_FOCUS,3)}${tpCustomBox("bat.focus","Your own batting focus",3)}
+ <h3 style="margin:16px 0 4px">Bowling and fielding</h3>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0"><span style="min-width:132px">Opening pair</span>${opSel("bowl.open1")}${opSel("bowl.open2")}</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><span style="min-width:132px">Spell length</span>${[6,8,10].map(n=>`<button type="button" class="tpC${p.bowl.spell===n?" on":""}" onclick="tpSetV('bowl.spell',${n})">${n} overs</button>`).join("")}${["Rotate","Stick with who is working"].map(t=>`<button type="button" class="tpC${p.bowl.rot===t?" on":""}" onclick="tpSetV('bowl.rot','${t}')">${t}</button>`).join("")}</div>
+ <div class="muted" style="font-size:var(--fs-3);margin:8px 0 4px">Field to start with</div><div style="display:flex;flex-wrap:wrap;gap:6px">${TP_FIELDS.map(t=>`<button type="button" class="tpC${p.bowl.field===t?" on":""}" onclick="tpSetV('bowl.field','${t}')">${t}</button>`).join("")}</div>
+ ${tpStepper("bowl.catchPct","Catching target","%",5,b.catchPct!==null?Math.max(85,Math.min(95,Math.ceil((b.catchPct+5)/5)*5)):85,50,100,b.catchPct!==null?"Recent "+b.catchPct+"%":"")}
+ ${tpStepper("bowl.eco","Economy under","",0.5,b.eco?Math.round(b.eco*2)/2:(multi?3:5.5),1,12,b.eco?"Recent "+b.eco.toFixed(1):"")}
+ <div class="muted" style="font-size:var(--fs-3);margin:8px 0 4px">Focus (up to 3)</div>${tpChips("bowl.focus",TP_BOWL_FOCUS,3)}${tpCustomBox("bowl.focus","Your own bowling focus",3)}
+ <h3 style="margin:16px 0 4px">Opposition to watch <span class="muted" style="font-weight:400">(private)</span></h3>
+ ${prev?`<div class="card" style="margin:6px 0"><div class="muted" style="font-size:var(--fs-3)">Last met ${esc(fmtDate(prev.date))}</div><div>${esc([...(prev.plan.opp.tags||[]),prev.plan.opp.note].filter(Boolean).join(" · "))}</div><button type="button" class="btn secondary" style="margin-top:6px;min-height:44px" onclick="tpUsePrev('${prev.id}')">Use these notes</button></div>`:""}
+ ${tpChips("opp.tags",TP_OPP_TAGS,0)}
+ <textarea rows="2" style="margin-top:8px" placeholder="Anything else (optional)" oninput="TP.c.o.plan.opp.note=this.value;persistQuiet()">${esc(p.opp.note||"")}</textarea>
+ <h3 style="margin:16px 0 4px">Key messages <span class="muted" style="font-weight:400">(up to 3)</span></h3>${tpChips("msgs",TP_MSGS,3)}${tpCustomBox("msgs","Your own message",3)}
+ <div class="toolbar" style="margin-top:14px;flex-wrap:wrap"><button class="btn primary" onclick="tpShare()">Share with squad</button><button class="btn secondary" onclick="tsOpen(TP.ref)">Team sheet</button>${c.kind==="m"&&(c.date||"")<=today()?`<button class="btn secondary" onclick="tvOpen('${c.o.id}')">Plan vs result</button>`:""}<button class="btn secondary" onclick="tpDone()">Done</button></div>
+ <p class="muted" style="font-size:var(--fs-3)">Sharing sends the batting and bowling focus and key messages only. Opposition notes stay with you.</p>`)}
+function tpUsePrev(id){let m=db.matches.find(x=>x.id===id);if(!m)return;let o=TP.c.o.plan.opp;o.tags=(m.plan.opp.tags||[]).slice();o.note=m.plan.opp.note||"";persistQuiet();tpRender()}
+function tpDone(){closeM();save()}
+function tpText(c){let p=c.o.plan,L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
+ let bt=[];if(p.bat.total)bt.push("Target "+p.bat.total+" runs");if(p.bat.fifties)bt.push(p.bat.fifties+" fifty"+(p.bat.fifties>1?"s":"")+" needed");if(p.bat.declare)bt.push("Declare at "+p.bat.declare);
+ if(bt.length||p.bat.focus.length){L.push("BATTING");if(bt.length)L.push(bt.join(" · "));p.bat.focus.forEach(t=>L.push("• "+t));L.push("")}
+ let bw=[];if(p.bowl.open1||p.bowl.open2)bw.push("Opening: "+[p.bowl.open1,p.bowl.open2].filter(Boolean).join(" & "));if(p.bowl.spell)bw.push(p.bowl.spell+"-over spells");
+ if(p.bowl.field)bw.push("Field: "+p.bowl.field);if(p.bowl.catchPct)bw.push("Catch "+p.bowl.catchPct+"%+");if(p.bowl.eco)bw.push("Economy under "+p.bowl.eco);
+ if(bw.length||p.bowl.focus.length){L.push("BOWLING & FIELDING");bw.forEach(t=>L.push(t));p.bowl.focus.forEach(t=>L.push("• "+t));L.push("")}
+ if(p.msgs.length){L.push("KEY MESSAGES");p.msgs.forEach(t=>L.push("• "+t));L.push("")}
+ L.push(tpCoach());return L.join("\n")}
+async function tpShare(){let t=tpText(TP.c);
+ try{if(navigator.share){await navigator.share({text:t,title:"Match plan"});return}}catch(e){if(e&&e.name==="AbortError")return}
+ modal(`<div class="sheetHead"><h2>Match plan to share</h2><button class="x" onclick="tpOpen(TP.ref)">×</button></div><textarea rows="12" readonly style="width:100%">${esc(t)}</textarea><a class="btn primary full" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a>`)}
+// ---------- Plan vs result ----------
+function tvRows(m){
+ let p=m.plan||{},t=matchTotals(m),rows=[],bat=p.bat||{},bowl=p.bowl||{};
+ let st=(met,part)=>met?"met":(part?"partly":"missed");
+ if(bat.total){let a=t?t.fr:null;rows.push({k:"total",t:"Score "+bat.total+"+",act:a===null?null:a+" runs",auto:a===null?null:st(a>=bat.total,a>=bat.total*.9)})}
+ if(bat.fifties){let n=(m.battingReview||[]).filter(r=>(+r.runs||0)>=50).length,has=(m.battingReview||[]).length>0;rows.push({k:"fifties",t:bat.fifties+" fifty"+(bat.fifties>1?"s":""),act:has?n+" scored":null,auto:has?st(n>=bat.fifties,n>0):null})}
+ if(bowl.catchPct){let tk=m.taken,ms=m.missed;if((tk===undefined||tk==="")&&(m.fieldingReview||[]).length){let S=fieldSums(m.fieldingReview);tk=S.taken;ms=S.missed}tk=+tk||0;ms=+ms||0;let has=tk+ms>0,pc=has?Math.round(tk*100/(tk+ms)):null;rows.push({k:"catch",t:"Catch "+bowl.catchPct+"%+",act:has?pc+"% ("+tk+" of "+(tk+ms)+")":null,auto:has?st(pc>=bowl.catchPct,pc>=bowl.catchPct-10):null})}
+ if(bowl.eco){let e=t&&t.ab&&t.ar?t.ar/(t.ab/6):null;rows.push({k:"eco",t:"Economy under "+bowl.eco,act:e===null?null:e.toFixed(1),auto:e===null?null:st(e<=bowl.eco,e<=bowl.eco+1)})}
+ (bat.focus||[]).forEach((f,i)=>rows.push({k:"bf"+i,t:f,act:null,auto:null,grp:"Batting focus"}));
+ (bowl.focus||[]).forEach((f,i)=>rows.push({k:"wf"+i,t:f,act:null,auto:null,grp:"Bowling focus"}));
+ if(bowl.field)rows.push({k:"field",t:"Field: "+bowl.field,act:null,auto:null,grp:"Fielding"});
+ (p.msgs||[]).forEach((f,i)=>rows.push({k:"mg"+i,t:f,act:null,auto:null,grp:"Key message"}));
+ rows.forEach(r=>{let v=(p.v||{})[r.k];r.v=v||r.auto||"";r.manual=!!v});
+ return rows}
+function tvOpen(id){
+ let m=db.matches.find(x=>x.id===id);if(!m||!m.plan){return}
+ TP={ref:"m:"+id,c:tpCtx("m:"+id),mode:"vs"};tvRender()}
+function tvRender(){
+ let m=TP.c.o,rows=tvRows(m),cnt={met:0,partly:0,missed:0};rows.forEach(r=>{if(cnt[r.v]!==undefined)cnt[r.v]++});
+ let col={met:"var(--g)",partly:"var(--gold)",missed:"var(--red)"},lab={met:"Met",partly:"Partly",missed:"Missed"};
+ let body=rows.map(r=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(r.t)}</b>${r.grp?`<div class="muted" style="font-size:var(--fs-3)">${esc(r.grp)}</div>`:""}${r.act?`<div class="muted" style="font-size:var(--fs-3)">Result: ${esc(r.act)}${r.auto&&!r.manual?" · checked from the scorecard":""}</div>`:""}</div><div style="display:flex;gap:6px">${["met","partly","missed"].map(v=>`<button type="button" class="tpC${r.v===v?" on":""}" style="${r.v===v?"background:"+col[v]+";color:#fff;border-color:"+col[v]:""}" onclick="tvSet('${r.k}','${v}')">${lab[v]}</button>`).join("")}</div></div></div>`).join("");
+ let unmet=rows.filter(r=>(r.v==="missed"||r.v==="partly")&&!(m.plan.carried||{})[r.k]).length;
+ modal(`<div class="sheetHead"><h2>Plan vs result</h2><button class="x" onclick="tpDone()">×</button></div>
+ <p class="muted" style="margin-top:0">${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")} · ${esc(fmtDate(m.date||""))}${m.scoreLine?" · "+esc(m.scoreLine):""}</p>
+ <div class="card" style="display:flex;gap:16px;justify-content:space-around;text-align:center"><div><b style="font-size:var(--fs-7);color:var(--g)">${cnt.met}</b><div class="muted">Met</div></div><div><b style="font-size:var(--fs-7);color:var(--gold)">${cnt.partly}</b><div class="muted">Partly</div></div><div><b style="font-size:var(--fs-7);color:var(--red)">${cnt.missed}</b><div class="muted">Missed</div></div></div>
+ ${rows.length?body:`<p class="muted">This plan has no points yet. Open the Match plan and pick a few.</p>`}
+ <div class="toolbar" style="margin-top:12px;flex-wrap:wrap">${unmet?`<button class="btn primary" onclick="tvCarry()">Carry ${unmet} forward to action items</button>`:""}<button class="btn secondary" onclick="tpOpen('m:${m.id}')">Edit plan</button><button class="btn secondary" onclick="tpDone()">Done</button></div>
+ <p class="muted" style="font-size:var(--fs-3)">Numbers are checked from the scorecard. Tap Met, Partly or Missed on anything else, or to override a check.</p>`)}
+function tvSet(k,v){let m=TP.c.o;if(!m.plan.v)m.plan.v={};m.plan.v[k]=v;persistQuiet();tvRender()}
+function tvCarry(){
+ let m=TP.c.o,rows=tvRows(m),n=0;if(!m.plan.carried)m.plan.carried={};if(!m.actionItems)m.actionItems=[];
+ rows.forEach(r=>{if((r.v==="missed"||r.v==="partly")&&!m.plan.carried[r.k]){m.actionItems.push({id:newMatchActionId(),text:"From the match plan: "+r.t,done:false,due:"",owners:[],owner:"Team"});m.plan.carried[r.k]=1;n++}});
+ persistQuiet();tvRender();if(n)alert(n+" action item"+(n>1?"s":"")+" added to this match.")}
+
 // ===== Match Centre quick entry: one-screen grid + paste-a-scorecard =====
 let qe=null;
 const QE_DNB="Did not bat";
@@ -7746,8 +7951,8 @@ function saveMatch(e){
  BATTING_METRICS.forEach((_,i)=>delete m[`batRating_${i}`]);
  BOWLING_METRICS.forEach((_,i)=>delete m[`bowlRating_${i}`]);
  FIELDING_METRICS.forEach((_,i)=>delete m[`fieldRating_${i}`]);
- if(editingMatchId){let idx=db.matches.findIndex(x=>x.id===editingMatchId);if(idx>-1){m.id=editingMatchId;db.matches[idx]=m}}
- else{m.id=uid("m");db.matches.push(m)}
+ if(editingMatchId){let idx=db.matches.findIndex(x=>x.id===editingMatchId);if(idx>-1){let old=db.matches[idx];if(old.sheet&&!m.sheet)m.sheet=old.sheet;if(old.plan&&!m.plan)m.plan=old.plan;m.id=editingMatchId;db.matches[idx]=m}}
+ else{m.id=uid("m");if(window._tpPend&&window._tpPend.tid===m.tournamentId){if(window._tpPend.sheet)m.sheet=window._tpPend.sheet;if(window._tpPend.plan)m.plan=window._tpPend.plan}window._tpPend=null;db.matches.push(m)}
  editingMatchId=null;closeM();save();
 }
 function delMatch(id){if(confirm("Delete this match? This cannot be undone.")){db.matches=db.matches.filter(x=>x.id!==id);save()}}
@@ -7940,7 +8145,7 @@ function organisation(){
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:var(--fs-4)">Fixtures</b><button class="btn secondary" onclick="newFixture('${t.id}')">+ Add Fixture</button></div>
   ${(t.fixtures&&t.fixtures.length)?t.fixtures.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))).map(f=>{
    let played=db.matches.find(m=>m.tournamentId===t.id&&m.date===f.date);
-   return `<div class="item" style="margin-top:8px;align-items:flex-start"><div style="flex:1"><b>vs ${esc(f.opponent||"Opposition")}</b><div class="muted" style="font-size:var(--fs-2)">${esc(f.date||"?")}${f.venue?" · "+esc(f.venue):""}</div>${f.notes?`<div style="margin-top:4px;font-size:var(--fs-3)">${esc(f.notes)}</div>`:""}<div style="margin-top:6px"><span class="tag" style="${played?"":"background:var(--redTint);color:var(--red)"}">${played?"✓ Played · "+esc(played.result||"Result logged"):"Upcoming"}</span></div></div><div class="toolbar">${played?"":`<button class="btn secondary" onclick="logMatchFromFixture('${t.id}','${f.id}')">Log Match</button>`}<button class="btn secondary iconBtn" title="Edit" onclick="editFixture('${t.id}','${f.id}')">${icon("edit",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delFixture('${t.id}','${f.id}')">${icon("trash",17)}</button></div></div>`;
+   return `<div class="item" style="margin-top:8px;align-items:flex-start"><div style="flex:1"><b>vs ${esc(f.opponent||"Opposition")}</b><div class="muted" style="font-size:var(--fs-2)">${esc(f.date||"?")}${f.venue?" · "+esc(f.venue):""}</div>${f.notes?`<div style="margin-top:4px;font-size:var(--fs-3)">${esc(f.notes)}</div>`:""}<div style="margin-top:6px"><span class="tag" style="${played?"":"background:var(--redTint);color:var(--red)"}">${played?"✓ Played · "+esc(played.result||"Result logged"):"Upcoming"}</span></div></div><div class="toolbar" style="flex-wrap:wrap">${played?"":`<button class="btn secondary" onclick="tsOpen('f:${t.id}:${f.id}')">Team sheet${f.sheet?" ✓":""}</button><button class="btn secondary" onclick="tpOpen('f:${t.id}:${f.id}')">Match plan${f.plan?" ✓":""}</button><button class="btn secondary" onclick="logMatchFromFixture('${t.id}','${f.id}')">Log Match</button>`}<button class="btn secondary iconBtn" title="Edit" onclick="editFixture('${t.id}','${f.id}')">${icon("edit",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delFixture('${t.id}','${f.id}')">${icon("trash",17)}</button></div></div>`;
   }).join(""):empty("No fixtures planned yet.")}
   </div>
   </div>`;
