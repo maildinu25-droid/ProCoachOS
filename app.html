@@ -7633,6 +7633,10 @@ function tpOpen(ref){
 function tpMulti(path,list,max,label,custom){let cur=tpGet(TP.c.o.plan,path)||[],all=list.concat(cur.filter(t=>!list.includes(t)));
  let open=TP.dd&&TP.dd[path];
  return `<details class="tpDD" ${open?"open":""} ontoggle="tpOpenSet('${path}',this.open)"><summary><span class="tpL">${label}${max?" <small>(up to "+max+")</small>":""}</span><span class="tpV">${cur.length?esc(cur.join(", ")):"None"}</span></summary><div>${all.map(t=>`<label class="tpOpt"><input type="checkbox" ${cur.includes(t)?"checked":""} onchange="tpTog('${path}',${JSON.stringify(t).replace(/"/g,"&quot;")},${max||0})"><span>${esc(t)}</span></label>`).join("")}${custom?tpCustomBox(path,custom,max):""}</div></details>`}
+function tpGroup(key,label,sum,inner){let open=TP.dd&&TP.dd[key];return `<details class="tpDD" ${open?"open":""} ontoggle="tpOpenSet('${key}',this.open)"><summary><span class="tpL">${label}</span><span class="tpV">${sum||"None set"}</span></summary><div>${inner}</div></details>`}
+function tpCount(p,paths){let n=paths.filter(k=>{let v=tpGet(p,k);return v!==undefined&&v!==""&&v!==false&&!(Array.isArray(v)&&!v.length)}).length;return n?n+" set":""}
+function tpToggle(path,label){let on=!!tpGet(TP.c.o.plan,path);return `<label class="tpOpt"><input type="checkbox" ${on?"checked":""} onchange="tpSetV('${path}',this.checked)"><span>${label}</span></label>`}
+function tpPlayerStep(selPath,stPath,ph,label,unit,step,def,min,max){let pool=TP.c.pool;return `<div style="margin:8px 0 2px">${tpSel(selPath,pool,ph)}</div>`+tpStepper(stPath,label,unit,step,def,min,max,"")}
 function tpSel(path,list,ph){let v=tpGet(TP.c.o.plan,path);v=v===undefined?"":v;return `<select style="min-height:44px;width:100%" onchange="tpSetV('${path}',this.value===''?'':(isNaN(this.value)?this.value:+this.value))"><option value="">${ph}</option>${list.map(n=>`<option value="${esc(String(n))}" ${String(v)===String(n)?"selected":""}>${esc(String(n))}</option>`).join("")}</select>`}
 function tpStepper(path,label,unit,step,def,min,max,hint){let v=tpGet(TP.c.o.plan,path);let has=v!==undefined&&v!=="";
  return `<div style="display:flex;align-items:center;gap:6px;margin:6px 0"><div style="flex:1;min-width:0"><div>${label}</div>${hint?`<div class="muted" style="font-size:var(--fs-2)">${esc(hint)}</div>`:""}</div><button type="button" class="btn secondary" aria-label="Less" style="min-width:44px;min-height:44px" onclick="tpStep('${path}',-${step},${def},${min},${max})">−</button><b style="min-width:62px;text-align:center">${has?v+unit:"Off"}</b><button type="button" class="btn secondary" aria-label="More" style="min-width:44px;min-height:44px" onclick="tpStep('${path}',${step},${def},${min},${max})">+</button><button type="button" class="btn secondary" aria-label="Clear" style="min-width:44px;min-height:44px;visibility:${has?"visible":"hidden"}" onclick="tpSetV('${path}','')">×</button></div>`}
@@ -7644,19 +7648,28 @@ function tpCustomBox(path,ph,max){let id="tpCustom_"+path.replace(/\./g,"_");ret
 function tpRender(){
  let {c}=TP,p=c.o.plan,b=tpBase(c),sg=tpSuggest(c),prev=tpOppPrev(c),multi=c.multi;
  let sgHtml=sg.length?`<details class="tpDD" ${TP.dd&&TP.dd.sg?"open":""} ontoggle="tpOpenSet('sg',this.open)" style="background:var(--mint)"><summary><span class="tpL">Suggestions</span><span class="tpV">${sg.length} from your last ${b.n} matches</span></summary><div>${sg.map(x=>{let on=(tpGet(p,x.w)||[]).includes(x.t);return `<div style="display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap"><button type="button" class="tpC${on?" on":""}" onclick="tpTog('${x.w}',${JSON.stringify(x.t).replace(/"/g,"&quot;")},3)">${on?"✓ ":"+ "}${esc(x.t)}</button><span class="muted" style="font-size:var(--fs-3)">${esc(x.h)}</span></div>`}).join("")}</div></details>`:"";
- let pool=c.pool;
+ let pool=c.pool,S=tpStepper;
+ let dayG="";if(multi){let rows=[1,2,3,4].map(d=>`<div style="font-weight:600;margin-top:8px">Day ${d}</div>`+S("days.d"+d+"r","Runs scored"," runs",20,250,20,600,"")+S("days.d"+d+"w","Wickets taken","",1,5,1,10,"")).join("");dayG=tpGroup("gdays","Day-by-day targets",tpCount(p,[1,2,3,4].flatMap(d=>["days.d"+d+"r","days.d"+d+"w"])),rows)+tpGroup("gmd","Multi-day plan",tpCount(p,["bat.declare","bat.lead","bowl.out2","bat.followOn","bat.draw"]),
+  S("bat.declare","Declare at"," runs",20,300,50,800,"")+S("bat.followOn","Enforce follow-on if lead is"," runs",10,150,50,400,"")+tpToggle("bat.lead","Take a first-innings lead")+tpToggle("bowl.out2","Bowl them out twice")+`<div style="margin:6px 0">${tpSel("bat.draw",["Play for the win","If chasing a big total, play for the draw","Shut up shop if we lose early"],"Draw plan")}</div>`)}
  tpModal(`<div class="sheetHead"><h2>Match plan</h2><button class="x" onclick="tpDone()">×</button></div>
  <p class="muted" style="margin-top:0">${esc(c.team||"My Team")} vs ${esc(c.opp||"Opposition")} · ${esc(fmtDate(c.date||""))} · ${multi?"Multi-day":"Limited overs"}</p>${sgHtml}
  <h3 style="margin:14px 0 2px">Batting</h3>
- ${tpStepper("bat.total","Target total"," runs",multi?20:10,b.total||(multi?250:150),20,700,b.total?"Recent average "+b.total:"")}
- ${tpStepper("bat.fifties","Fifties needed","",1,1,1,5,"")}
- ${multi?tpStepper("bat.declare","Declare at"," runs",20,300,50,800,""):""}
+ ${S("bat.total","Target total"," runs",multi?20:10,b.total||(multi?250:150),20,700,b.total?"Recent average "+b.total:"")}
+ ${S("bat.p100","100-run partnerships","",1,1,1,4,"")}
+ ${S("bat.p50","50-run partnerships","",1,2,1,6,"")}
+ ${S("bat.open","Opening stand of"," runs",10,40,10,200,"")}
+ ${tpGroup("gkb","Key batters",tpCount(p,["bat.kb1n","bat.kb2n"]),tpPlayerStep("bat.kb1n","bat.kb1r","Batter 1","Score at least"," runs",5,40,10,200)+tpPlayerStep("bat.kb2n","bat.kb2r","Batter 2","Score at least"," runs",5,40,10,200))}
+ ${tpGroup("gbo","More batting",tpCount(p,["bat.fifties","bat.wMax","bat.batOut","bat.scn"]),S("bat.fifties","Fifties needed","",1,1,1,5,"")+S("bat.wMax","No more than N down","",1,2,0,9,"")+S("bat.wOver","…after this many overs","",1,10,1,40,"")+tpToggle("bat.batOut","Bat out the full overs")+`<textarea rows="1" style="margin-top:6px" placeholder="Scenario, e.g. if we lose 3 early, rebuild" oninput="TP.c.o.plan.bat.scn=this.value;persistQuiet()">${esc(p.bat.scn||"")}</textarea>`)}
  ${tpMulti("bat.focus",TP_BAT_FOCUS,3,"Batting focus","Your own batting focus")}
  <h3 style="margin:16px 0 2px">Bowling and fielding</h3>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0">${tpSel("bowl.open1",pool,"Opening bowler 1")}${tpSel("bowl.open2",pool,"Opening bowler 2")}${tpSel("bowl.spell",[6,8,10],"Spell length")}${tpSel("bowl.rot",["Rotate","Stick with who is working"],"Rotate or stick")}</div>
  <div style="margin:6px 0">${tpSel("bowl.field",TP_FIELDS,"Field to start with")}</div>
- ${tpStepper("bowl.catchPct","Catching target","%",5,b.catchPct!==null?Math.max(85,Math.min(95,Math.ceil((b.catchPct+5)/5)*5)):85,50,100,b.catchPct!==null?"Recent "+b.catchPct+"%":"")}
- ${tpStepper("bowl.eco","Economy under","",0.5,b.eco?Math.round(b.eco*2)/2:(multi?3:5.5),1,12,b.eco?"Recent "+b.eco.toFixed(1):"")}
+ ${S("bowl.maxPart","No opposition partnership above"," runs",10,50,20,150,"")}
+ ${S("bowl.openW","Opening pair takes","+ wkts",1,2,1,6,"")}
+ ${S("bowl.catchPct","Catching target","%",5,b.catchPct!==null?Math.max(85,Math.min(95,Math.ceil((b.catchPct+5)/5)*5)):85,50,100,b.catchPct!==null?"Recent "+b.catchPct+"%":"")}
+ ${S("bowl.eco","Economy under","",0.5,b.eco?Math.round(b.eco*2)/2:(multi?3:5.5),1,12,b.eco?"Recent "+b.eco.toFixed(1):"")}
+ ${tpGroup("gbw","Bowler targets",tpCount(p,["bowl.b1n","bowl.b2n","bowl.mdn","bowl.xtra","bowl.chase"]),tpPlayerStep("bowl.b1n","bowl.b1w","Bowler 1","Take at least","+ wkts",1,2,1,10)+tpPlayerStep("bowl.b2n","bowl.b2e","Bowler 2","Economy under","",0.5,5,1,12)+S("bowl.mdn","Maidens at least","",1,4,1,30,"")+S("bowl.xtra","Extras under","",2,12,2,60,"")+`<div style="margin:6px 0">${tpSel("bowl.chase",["Bowl them out","Defend the total","Keep the required rate under control"],"Defending a total")}</div>`)}
+ ${dayG}
  ${tpMulti("bowl.focus",TP_BOWL_FOCUS,3,"Bowling focus","Your own bowling focus")}
  <h3 style="margin:16px 0 2px">Opposition to watch <span class="muted" style="font-weight:400">(private)</span></h3>
  ${prev?`<div class="card" style="margin:6px 0"><div class="muted" style="font-size:var(--fs-3)">Last met ${esc(fmtDate(prev.date))}</div><div>${esc([...(prev.plan.opp.tags||[]),prev.plan.opp.note].filter(Boolean).join(" · "))}</div><button type="button" class="btn secondary" style="margin-top:6px;min-height:44px" onclick="tpUsePrev('${prev.id}')">Use these notes</button></div>`:""}
@@ -7664,15 +7677,17 @@ function tpRender(){
  <textarea rows="1" style="margin-top:8px" placeholder="Anything else (optional)" oninput="TP.c.o.plan.opp.note=this.value;persistQuiet()">${esc(p.opp.note||"")}</textarea>
  <h3 style="margin:16px 0 2px">Key messages</h3>${tpMulti("msgs",TP_MSGS,3,"Messages","Your own message")}
  <div class="toolbar" style="margin-top:14px;flex-wrap:wrap"><button class="btn primary" onclick="tpShare()">Share with squad</button><button class="btn secondary" onclick="tsOpen(TP.ref)">Team sheet</button>${c.kind==="m"&&(c.date||"")<=today()?`<button class="btn secondary" onclick="tvOpen('${c.o.id}')">Plan vs result</button>`:""}<button class="btn secondary" onclick="tpDone()">Done</button></div>
- <p class="muted" style="font-size:var(--fs-3)">Sharing sends the batting and bowling focus and key messages only. Opposition notes stay with you.</p>`)}
+ <p class="muted" style="font-size:var(--fs-3)">Sharing sends the batting and bowling targets, focus and key messages only. Opposition notes stay with you.</p>`)}
 function tpUsePrev(id){let m=db.matches.find(x=>x.id===id);if(!m)return;let o=TP.c.o.plan.opp;o.tags=(m.plan.opp.tags||[]).slice();o.note=m.plan.opp.note||"";persistQuiet();tpRender()}
 function tpDone(){closeM();save()}
-function tpText(c){let p=c.o.plan,L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
- let bt=[];if(p.bat.total)bt.push("Target "+p.bat.total+" runs");if(p.bat.fifties)bt.push(p.bat.fifties+" fifty"+(p.bat.fifties>1?"s":"")+" needed");if(p.bat.declare)bt.push("Declare at "+p.bat.declare);
- if(bt.length||p.bat.focus.length){L.push("BATTING");if(bt.length)L.push(bt.join(" · "));p.bat.focus.forEach(t=>L.push("• "+t));L.push("")}
- let bw=[];if(p.bowl.open1||p.bowl.open2)bw.push("Opening: "+[p.bowl.open1,p.bowl.open2].filter(Boolean).join(" & "));if(p.bowl.spell)bw.push(p.bowl.spell+"-over spells");
- if(p.bowl.field)bw.push("Field: "+p.bowl.field);if(p.bowl.catchPct)bw.push("Catch "+p.bowl.catchPct+"%+");if(p.bowl.eco)bw.push("Economy under "+p.bowl.eco);
- if(bw.length||p.bowl.focus.length){L.push("BOWLING & FIELDING");bw.forEach(t=>L.push(t));p.bowl.focus.forEach(t=>L.push("• "+t));L.push("")}
+function tpText(c){let p=c.o.plan,B=p.bat||{},W=p.bowl||{},L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
+ let bt=[];if(B.total)bt.push("Target "+B.total+" runs");if(B.declare)bt.push("Declare at "+B.declare);if(B.p100)bt.push(B.p100+"×100 partnership");if(B.p50)bt.push(B.p50+"×50 partnerships");if(B.open)bt.push("Opening stand "+B.open+"+");if(B.fifties)bt.push(B.fifties+" fifty"+(B.fifties>1?"s":""));
+ [1,2].forEach(i=>{if(B["kb"+i+"n"]&&B["kb"+i+"r"])bt.push(B["kb"+i+"n"]+" "+B["kb"+i+"r"]+"+")});if(B.batOut)bt.push("Bat out the overs");if(B.wMax!==undefined&&B.wMax!=="")bt.push("No more than "+B.wMax+" down after "+(B.wOver||10)+" overs");if(B.lead)bt.push("Take a first-innings lead");if(B.followOn)bt.push("Follow-on if lead "+B.followOn+"+");if(B.draw)bt.push(B.draw);
+ if(bt.length||(B.focus||[]).length||B.scn){L.push("BATTING");bt.forEach(t=>L.push("• "+t));(B.focus||[]).forEach(t=>L.push("• "+t));if(B.scn)L.push("If: "+B.scn);L.push("")}
+ let bw=[];if(W.open1||W.open2)bw.push("Opening: "+[W.open1,W.open2].filter(Boolean).join(" & "));if(W.spell)bw.push(W.spell+"-over spells");if(W.field)bw.push("Field: "+W.field);if(W.maxPart)bw.push("No partnership above "+W.maxPart);if(W.openW)bw.push("Openers "+W.openW+"+ wkts");if(W.catchPct)bw.push("Catch "+W.catchPct+"%+");if(W.eco)bw.push("Economy under "+W.eco);
+ if(W.b1n&&W.b1w)bw.push(W.b1n+" "+W.b1w+"+ wkts");if(W.b2n&&W.b2e)bw.push(W.b2n+" economy under "+W.b2e);if(W.mdn)bw.push(W.mdn+"+ maidens");if(W.xtra)bw.push("Extras under "+W.xtra);if(W.out2)bw.push("Bowl them out twice");if(W.chase)bw.push(W.chase);
+ let dy=[1,2,3,4].map(d=>{let r=tpGet(p,"days.d"+d+"r"),w=tpGet(p,"days.d"+d+"w");return (r||w)?"Day "+d+": "+[r?r+" runs":"",w?w+" wkts":""].filter(Boolean).join(", "):""}).filter(Boolean);
+ if(bw.length||(W.focus||[]).length||dy.length){L.push("BOWLING & FIELDING");bw.forEach(t=>L.push("• "+t));(W.focus||[]).forEach(t=>L.push("• "+t));dy.forEach(t=>L.push("• "+t));L.push("")}
  if(p.msgs.length){L.push("KEY MESSAGES");p.msgs.forEach(t=>L.push("• "+t));L.push("")}
  L.push(tpCoach());return L.join("\n")}
 async function tpShare(){let t=tpText(TP.c);
@@ -7680,16 +7695,40 @@ async function tpShare(){let t=tpText(TP.c);
  modal(`<div class="sheetHead"><h2>Match plan to share</h2><button class="x" onclick="tpOpen(TP.ref)">×</button></div><textarea rows="12" readonly style="width:100%">${esc(t)}</textarea><a class="btn primary full" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a>`)}
 // ---------- Plan vs result ----------
 function tvRows(m){
- let p=m.plan||{},t=matchTotals(m),rows=[],bat=p.bat||{},bowl=p.bowl||{};
- let st=(met,part)=>met?"met":(part?"partly":"missed");
- if(bat.total){let a=t?t.fr:null;rows.push({k:"total",t:"Score "+bat.total+"+",act:a===null?null:a+" runs",auto:a===null?null:st(a>=bat.total,a>=bat.total*.9)})}
- if(bat.fifties){let n=(m.battingReview||[]).filter(r=>(+r.runs||0)>=50).length,has=(m.battingReview||[]).length>0;rows.push({k:"fifties",t:bat.fifties+" fifty"+(bat.fifties>1?"s":""),act:has?n+" scored":null,auto:has?st(n>=bat.fifties,n>0):null})}
- if(bowl.catchPct){let tk=m.taken,ms=m.missed;if((tk===undefined||tk==="")&&(m.fieldingReview||[]).length){let S=fieldSums(m.fieldingReview);tk=S.taken;ms=S.missed}tk=+tk||0;ms=+ms||0;let has=tk+ms>0,pc=has?Math.round(tk*100/(tk+ms)):null;rows.push({k:"catch",t:"Catch "+bowl.catchPct+"%+",act:has?pc+"% ("+tk+" of "+(tk+ms)+")":null,auto:has?st(pc>=bowl.catchPct,pc>=bowl.catchPct-10):null})}
- if(bowl.eco){let e=t&&t.ab&&t.ar?t.ar/(t.ab/6):null;rows.push({k:"eco",t:"Economy under "+bowl.eco,act:e===null?null:e.toFixed(1),auto:e===null?null:st(e<=bowl.eco,e<=bowl.eco+1)})}
- (bat.focus||[]).forEach((f,i)=>rows.push({k:"bf"+i,t:f,act:null,auto:null,grp:"Batting focus"}));
- (bowl.focus||[]).forEach((f,i)=>rows.push({k:"wf"+i,t:f,act:null,auto:null,grp:"Bowling focus"}));
- if(bowl.field)rows.push({k:"field",t:"Field: "+bowl.field,act:null,auto:null,grp:"Fielding"});
- (p.msgs||[]).forEach((f,i)=>rows.push({k:"mg"+i,t:f,act:null,auto:null,grp:"Key message"}));
+ let p=m.plan||{},t=matchTotals(m),rows=[],bat=p.bat||{},bowl=p.bowl||{},pv=m.pvr||{},po=pv.ours||[],pp=pv.opp||[],inn=m.innings||[];
+ let st=(met,part)=>met?"met":(part?"partly":"missed"),add=(k,tx,act,auto,grp)=>rows.push({k,t:tx,act,auto,grp});
+ let BR=m.battingReview||[],WR=m.bowlingReview||[];
+ let who=(rs,n)=>rs.filter(r=>sameName(r.name,n));
+ if(bat.total){let a=t?t.fr:null;add("total","Score "+bat.total+"+",a===null?null:a+" runs",a===null?null:st(a>=bat.total,a>=bat.total*.9))}
+ if(bat.p100){let n=po.filter(x=>x>=100).length;add("p100",bat.p100+" × 100-run partnership"+(bat.p100>1?"s":""),po.length?n+" made":null,po.length?st(n>=bat.p100,n>0):null)}
+ if(bat.p50){let n=po.filter(x=>x>=50).length;add("p50",bat.p50+" × 50-run partnerships",po.length?n+" made":null,po.length?st(n>=bat.p50,n>=bat.p50-1&&n>0):null)}
+ if(bat.open){let a=po.length?po[0]:null;add("open","Opening stand "+bat.open+"+",a===null?null:a+" runs",a===null?null:st(a>=bat.open,a>=bat.open*.75))}
+ if(bat.fifties){let n=BR.filter(r=>(+r.runs||0)>=50).length;add("fifties",bat.fifties+" fifty"+(bat.fifties>1?"s":""),BR.length?n+" scored":null,BR.length?st(n>=bat.fifties,n>0):null)}
+ [1,2].forEach(i=>{let nm=bat["kb"+i+"n"],tg=bat["kb"+i+"r"];if(nm&&tg){let rs=who(BR,nm),a=rs.length?Math.max(...rs.map(r=>+r.runs||0)):null;add("kb"+i,nm+" scores "+tg+"+",a===null?null:a+" runs",a===null?null:st(a>=tg,a>=tg*.75),"Key batter")}});
+ if(bat.declare){let d=inn.filter(i=>i.ours&&i.declared).map(i=>+i.runs||0);add("declare","Declare at "+bat.declare,inn.length?(d.length?"Declared at "+d.join(", "):"No declaration"):null,inn.length?(d.length?st(Math.abs(d[0]-bat.declare)<=30,Math.abs(d[0]-bat.declare)<=60):"partly"):null)}
+ if(bat.lead){let o=inn.find(i=>i.ours),q=inn.find(i=>!i.ours);if(o&&q&&String(o.runs)!==""&&String(q.runs)!=="")add("lead","First-innings lead",(+o.runs)+" v "+(+q.runs),st(+o.runs>+q.runs,false))}
+ if(bat.batOut)add("batOut","Bat out the full overs",null,null);
+ if(bat.wMax!==undefined&&bat.wMax!=="")add("wMax","No more than "+bat.wMax+" down after "+(bat.wOver||10)+" overs",null,null);
+ if(bat.followOn)add("followOn","Follow-on decision at "+bat.followOn+"+ lead",null,null);
+ if(bat.draw)add("draw",bat.draw,null,null);
+ if(bat.scn)add("scn","Scenario: "+bat.scn,null,null);
+ if(bowl.maxPart){let a=pp.length?Math.max(...pp):null;add("maxPart","No partnership above "+bowl.maxPart,a===null?null:"Highest "+a,a===null?null:st(a<=bowl.maxPart,a<=bowl.maxPart+20))}
+ if(bowl.openW){let f=WR.filter(r=>!r.inn||+r.inn===1).slice(0,2),n=f.reduce((x,r)=>x+(+r.wickets||0),0);add("openW","Opening pair "+bowl.openW+"+ wickets",f.length>=2?n+" taken":null,f.length>=2?st(n>=bowl.openW,n>0):null)}
+ if(bowl.catchPct){let tk=m.taken,ms=m.missed;if((tk===undefined||tk==="")&&(m.fieldingReview||[]).length){let S=fieldSums(m.fieldingReview);tk=S.taken;ms=S.missed}tk=+tk||0;ms=+ms||0;let has=tk+ms>0,pc=has?Math.round(tk*100/(tk+ms)):null;add("catch","Catch "+bowl.catchPct+"%+",has?pc+"% ("+tk+" of "+(tk+ms)+")":null,has?st(pc>=bowl.catchPct,pc>=bowl.catchPct-10):null)}
+ if(bowl.eco){let e=t&&t.ab&&t.ar?t.ar/(t.ab/6):null;add("eco","Economy under "+bowl.eco,e===null?null:e.toFixed(1),e===null?null:st(e<=bowl.eco,e<=bowl.eco+1))}
+ if(bowl.b1n&&bowl.b1w){let rs=who(WR,bowl.b1n),w=rs.reduce((x,r)=>x+(+r.wickets||0),0);add("b1",bowl.b1n+" "+bowl.b1w+"+ wickets",rs.length?w+" taken":null,rs.length?st(w>=bowl.b1w,w>0):null,"Bowler")}
+ if(bowl.b2n&&bowl.b2e){let rs=who(WR,bowl.b2n),b=rs.reduce((x,r)=>x+ovToBalls(r.overs),0),r2=rs.reduce((x,r)=>x+(+r.runs||0),0),e=b?r2/(b/6):null;add("b2",bowl.b2n+" economy under "+bowl.b2e,e===null?null:e.toFixed(1),e===null?null:st(e<=bowl.b2e,e<=bowl.b2e+1),"Bowler")}
+ if(bowl.mdn){let n=WR.reduce((x,r)=>x+(+r.maidens||0),0);add("mdn",bowl.mdn+"+ maidens",WR.length?n+" bowled":null,WR.length?st(n>=bowl.mdn,n>=bowl.mdn-1&&n>0):null)}
+ if(bowl.xtra){let e=pv.extras;let has=e!==undefined&&e!=="";add("xtra","Extras under "+bowl.xtra,has?e+" conceded":null,has?st(+e<bowl.xtra,+e<=bowl.xtra+3):null)}
+ if(bowl.out2){let q=inn.filter(i=>!i.ours),n=q.filter(i=>+i.wkts>=10).length;add("out2","Bowl them out twice",q.length?n+" of "+q.length+" innings":null,q.length?st(n>=2,n===1):null)}
+ if(bowl.chase)add("chase",bowl.chase,null,null,"Defending a total");
+ [1,2,3,4].forEach(d=>{let r=tpGet(p,"days.d"+d+"r"),w=tpGet(p,"days.d"+d+"w");
+  if(r){let f=inn.filter(i=>i.ours).flatMap(i=>(i.flow||[]).filter(x=>x.d===d)),a=f.length?f.reduce((x,y)=>x+(+y.runs||0),0):null;add("dr"+d,"Day "+d+": score "+r+"+",a===null?null:a+" runs",a===null?null:st(a>=r,a>=r*.85),"Day-by-day")}
+  if(w){let f=inn.filter(i=>!i.ours).flatMap(i=>(i.flow||[]).filter(x=>x.d===d)),a=f.length?f.reduce((x,y)=>x+(+y.wkts||0),0):null;add("dw"+d,"Day "+d+": take "+w+"+ wickets",a===null?null:a+" taken",a===null?null:st(a>=w,a>=w-1&&a>0),"Day-by-day")}});
+ (bat.focus||[]).forEach((f,i)=>add("bf"+i,f,null,null,"Batting focus"));
+ (bowl.focus||[]).forEach((f,i)=>add("wf"+i,f,null,null,"Bowling focus"));
+ if(bowl.field)add("field","Field: "+bowl.field,null,null,"Fielding");
+ (p.msgs||[]).forEach((f,i)=>add("mg"+i,f,null,null,"Key message"));
  rows.forEach(r=>{let v=(p.v||{})[r.k];r.v=v||r.auto||"";r.manual=!!v});
  return rows}
 function tvOpen(id){
@@ -7703,9 +7742,11 @@ function tvRender(){
  tpModal(`<div class="sheetHead"><h2>Plan vs result</h2><button class="x" onclick="tpDone()">×</button></div>
  <p class="muted" style="margin-top:0">${esc(m.team||"My Team")} vs ${esc(m.opp||"Opposition")} · ${esc(fmtDate(m.date||""))}${m.scoreLine?" · "+esc(m.scoreLine):""}</p>
  <div class="card" style="display:flex;gap:16px;justify-content:space-around;text-align:center"><div><b style="font-size:var(--fs-7);color:var(--g)">${cnt.met}</b><div class="muted">Met</div></div><div><b style="font-size:var(--fs-7);color:var(--gold)">${cnt.partly}</b><div class="muted">Partly</div></div><div><b style="font-size:var(--fs-7);color:var(--red)">${cnt.missed}</b><div class="muted">Missed</div></div></div>
+ <details class="tpDD" ${TP.dd&&TP.dd.pv?"open":""} ontoggle="tpOpenSet('pv',this.open)"><summary><span class="tpL">Match details</span><span class="tpV">${(m.pvr&&((m.pvr.ours||[]).length||(m.pvr.opp||[]).length||m.pvr.extras))?"Added":"Partnerships, extras"}</span></summary><div><div class="muted" style="font-size:var(--fs-3)">Partnerships in wicket order, e.g. 45, 12, 112, 20. Used to check partnership and extras targets.</div><label>Our partnerships<input value="${esc(((m.pvr||{}).ours||[]).join(", "))}" inputmode="numeric" onchange="tvPn('ours',this.value)"></label><label>Opposition partnerships<input value="${esc(((m.pvr||{}).opp||[]).join(", "))}" inputmode="numeric" onchange="tvPn('opp',this.value)"></label><label>Extras conceded<input type="number" min="0" value="${esc(String((m.pvr||{}).extras??""))}" onchange="tvPn('extras',this.value)"></label></div></details>
  ${rows.length?body:`<p class="muted">This plan has no points yet. Open the Match plan and pick a few.</p>`}
  <div class="toolbar" style="margin-top:12px;flex-wrap:wrap">${unmet?`<button class="btn primary" onclick="tvCarry()">Carry ${unmet} forward to action items</button>`:""}<button class="btn secondary" onclick="tpOpen('m:${m.id}')">Edit plan</button><button class="btn secondary" onclick="tpDone()">Done</button></div>
  <p class="muted" style="font-size:var(--fs-3)">Numbers are checked from the scorecard. Tap Met, Partly or Missed on anything else, or to override a check.</p>`)}
+function tvPn(k,v){let m=TP.c.o;if(!m.pvr)m.pvr={};if(k==='extras')m.pvr.extras=v===''?'':Math.max(0,+v||0);else m.pvr[k]=String(v).split(/[\s,;]+/).map(x=>parseInt(x,10)).filter(x=>!isNaN(x)&&x>=0);persistQuiet();tvRender()}
 function tvSet(k,v){let m=TP.c.o;if(!m.plan.v)m.plan.v={};m.plan.v[k]=v;persistQuiet();tvRender()}
 function tvCarry(){
  let m=TP.c.o,rows=tvRows(m),n=0;if(!m.plan.carried)m.plan.carried={};if(!m.actionItems)m.actionItems=[];
@@ -7957,7 +7998,7 @@ function saveMatch(e){
  BATTING_METRICS.forEach((_,i)=>delete m[`batRating_${i}`]);
  BOWLING_METRICS.forEach((_,i)=>delete m[`bowlRating_${i}`]);
  FIELDING_METRICS.forEach((_,i)=>delete m[`fieldRating_${i}`]);
- if(editingMatchId){let idx=db.matches.findIndex(x=>x.id===editingMatchId);if(idx>-1){let old=db.matches[idx];if(old.sheet&&!m.sheet)m.sheet=old.sheet;if(old.plan&&!m.plan)m.plan=old.plan;m.id=editingMatchId;db.matches[idx]=m}}
+ if(editingMatchId){let idx=db.matches.findIndex(x=>x.id===editingMatchId);if(idx>-1){let old=db.matches[idx];if(old.sheet&&!m.sheet)m.sheet=old.sheet;if(old.pvr&&!m.pvr)m.pvr=old.pvr;if(old.plan&&!m.plan)m.plan=old.plan;m.id=editingMatchId;db.matches[idx]=m}}
  else{m.id=uid("m");if(window._tpPend&&window._tpPend.tid===m.tournamentId){if(window._tpPend.sheet)m.sheet=window._tpPend.sheet;if(window._tpPend.plan)m.plan=window._tpPend.plan}window._tpPend=null;db.matches.push(m)}
  editingMatchId=null;closeM();save();
 }
