@@ -7582,6 +7582,7 @@ function tsRender(){
  let opts=(v)=>`<option value="">None</option>`+c.pool.filter(n=>!inXI(n)).map(n=>`<option ${sameName(v,n)?"selected":""}>${esc(n)}</option>`).join("");
  tpModal(`<div class="sheetHead"><h2>Team sheet</h2><button class="x" onclick="tsDone()">×</button></div>
  <p class="muted" style="margin-top:0">${esc(c.team||"My Team")} vs ${esc(c.opp||"Opposition")} · ${esc(fmtDate(c.date||""))}</p>
+ <p class="muted" style="font-size:var(--fs-3);margin:0 0 8px">${s.released?"XI released: match plans share with names unless you switch No names on.":"XI not released: match plans print and share without names until you press Release XI."}</p>
  <div class="row2"><label>Report time<input type="time" value="${esc(s.rep)}" oninput="TP.c.o.sheet.rep=this.value;persistQuiet()"></label><label>Start time<input type="time" value="${esc(s.start)}" oninput="TP.c.o.sheet.start=this.value;persistQuiet()"></label></div>
  <label>Venue<input value="${esc(s.venue)}" oninput="TP.c.o.sheet.venue=this.value;persistQuiet()"></label>
  <h3 style="margin:14px 0 4px">Playing XI <span class="muted" style="font-weight:400">(${s.order.length}/11, batting order)</span></h3>
@@ -7589,7 +7590,8 @@ function tsRender(){
  ${xiPick}${resPick}
  <label style="margin-top:8px">12th man<select onchange="TP.c.o.sheet.twelfth=this.value;persistQuiet()">${opts(s.twelfth)}${s.twelfth&&!inXI(s.twelfth)&&!c.pool.some(n=>sameName(n,s.twelfth))?`<option selected>${esc(s.twelfth)}</option>`:""}</select></label>
  <label>Notes for the team<textarea rows="3" placeholder="Kit, food, travel, anything to bring" oninput="TP.c.o.sheet.notes=this.value;persistQuiet()">${esc(s.notes)}</textarea></label>
- <div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" onclick="tsImage()">Share as image</button><button class="btn secondary" onclick="tsPrint()">Print / PDF</button><button class="btn secondary" onclick="tsDone()">Done</button></div>`)}
+ <div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="btn ${s.released?"primary":"secondary"}" onclick="tsRelease()">${s.released?"XI released ✓":"Release XI"}</button><button class="btn primary" onclick="tsImage()">Share as image</button><button class="btn secondary" onclick="tsPrint()">Print / PDF</button><button class="btn secondary" onclick="tsDone()">Done</button></div>`)}
+function tsRelease(){let s=TP.c.o.sheet;s.released=!s.released;s.releasedAt=s.released?new Date().toISOString():"";persistQuiet();tsRender()}
 function tsDone(){closeM();save()}
 function tsAdd(n){let s=TP.c.o.sheet;if(s.order.length>=11){alert("The XI is full. Remove someone first.");tsRender();return}if(s.order.some(x=>sameName(x,n))){tsRender();return}s.res=s.res.filter(x=>!sameName(x,n));s.order.push(n);if(TP.c.kind==="m"&&!(TP.c.o.playingXI||[]).some(x=>sameName(x,n)))TP.c.o.playingXI=(TP.c.o.playingXI||[]).concat(n);tsSyncOut();persistQuiet();tsRender()}
 function tsTick(n,on){if(on){tsAdd(n);return}let i=TP.c.o.sheet.order.findIndex(x=>sameName(x,n));if(i>-1)tsRm(i);else tsRender()}
@@ -7747,13 +7749,13 @@ function tpLines(c){
  if(W.catchPct)fld.push(g("Catching",W.catchPct+"% or better"));if(W.misf!==undefined&&W.misf!=="")fld.push(g("Misfields","No more than "+W.misf));if(W.mro!==undefined&&W.mro!=="")fld.push(g("Missed run-outs","No more than "+W.mro));
  let days=[1,2,3,4].map(d=>({d,r:tpGet(p,"days.d"+d+"r"),w:tpGet(p,"days.d"+d+"w")})).filter(x=>x.r||x.w);
  let att=tpAttackLines(c);return {att,bat,bow,fld,set,days,bf:B.focus||[],wf:W.focus||[],ff:F.focus||[],scn:B.scn||"",msgs:p.msgs||[]}}
-function tpText(c){let p=c.o.plan,X=tpLines(c),L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
+function tpText(c,nn){let p=c.o.plan,X=tpLines(c),L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
  let sec=(h,rows,tags,extra)=>{if(rows.length||tags.length||(extra&&extra.length)){L.push(h);rows.forEach(r=>L.push("• "+r[0]+": "+r[1]));tags.forEach(t=>L.push("• "+t));(extra||[]).forEach(t=>L.push(t));L.push("")}};
- sec("BATTING",X.bat,X.bf,X.scn?["Scenario: "+X.scn]:[]);sec("BOWLING",X.bow.concat(X.set),X.wf);sec("BOWLING ATTACK",X.att.rows,[],X.att.who.length?["By bowler:"].concat(X.att.who.map(w=>"• "+w[0]+": "+w[1])):[]);sec("FIELDING",X.fld,X.ff);sec("DAY-BY-DAY",[],[],X.days.map(x=>"• Day "+x.d+": "+[x.r?x.r+" runs":"",x.w?x.w+" wickets":""].filter(Boolean).join(", ")));
+ sec("BATTING",X.bat,X.bf,X.scn?["Scenario: "+X.scn]:[]);sec("BOWLING",X.bow.concat(X.set),X.wf);if(!nn)sec("BOWLING ATTACK",X.att.rows,[],X.att.who.length?["By bowler:"].concat(X.att.who.map(w=>"• "+w[0]+": "+w[1])):[]);sec("FIELDING",X.fld,X.ff);sec("DAY-BY-DAY",[],[],X.days.map(x=>"• Day "+x.d+": "+[x.r?x.r+" runs":"",x.w?x.w+" wickets":""].filter(Boolean).join(", ")));
  if(X.msgs.length){L.push("KEY MESSAGES");X.msgs.forEach(t=>L.push("• "+t));L.push("")}
  L.push(tpCoach());return L.join("\n")}
-function tpPrint(){
- let c=TP.c,p=c.o.plan,sh=c.o.sheet,E=esc,X=tpLines(c),B=p.bat||{},W=p.bowl||{};
+function tpPrint(nn){
+ let c=TP.c,p=c.o.plan,sh=c.o.sheet,E=esc,X=tpLines(c),B=p.bat||{},W=p.bowl||{};if(nn===undefined)nn=!(sh&&sh.released);
  let css=`<style>
  .mp{font-size:11.5px;color:#1c2a24}.mp *{box-sizing:border-box}
  .mp .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
@@ -7793,21 +7795,21 @@ function tpPrint(){
  let facts=[["Date",fmtDate(c.date||"")+(c.o.endDate&&c.o.endDate>c.date?" · "+(Math.round((new Date(c.o.endDate)-new Date(c.date))/864e5)+1)+" days":"")],["Report",(sh&&sh.rep)||"–"],["Start",(sh&&sh.start)||"–"],["Venue",(sh&&sh.venue)||c.venue||"–"]];
  let big=[];if(B.total)big.push([B.total,"Target total"]);if(B.declare)big.push([B.declare,"Declare at"]);if(B.p100)big.push([B.p100+"×100","Partnerships"]);if(W.eco)big.push([W.eco,"Economy under"]);if(W.catchPct)big.push([W.catchPct+"%","Catching"]);if(W.maxPart)big.push([W.maxPart,"Partnership cap"]);
  big=big.slice(0,4);
- let body=`${css}<div class="mp"><div class="facts">${facts.map(f=>`<div class="fact"><small>${f[0]}</small><b>${E(f[1])}</b></div>`).join("")}</div>`;
+ let body=`${css}<div class="mp"><label class="noPrint tpOpt" style="margin:0 0 8px"><input type="checkbox" ${nn?"checked":""} onchange="tpPrint(this.checked)"><span>No names (hides the playing XI and bowling roles)</span></label><div class="facts">${facts.map(f=>`<div class="fact"><small>${f[0]}</small><b>${E(f[1])}</b></div>`).join("")}</div>`;
  if(big.length)body+=`<div class="big">${big.map(b=>`<div class="bt"><b>${E(String(b[0]))}</b><span>${E(b[1])}</span></div>`).join("")}</div>`;
  let batBox=(X.bat.length||X.bf.length||X.scn)?`<div class="box"><h3>Batting</h3>${rows(X.bat)}${chips(X.bf)}${X.scn?`<div class="scn"><b>If things go wrong:</b> ${E(X.scn)}</div>`:""}</div>`:"";
  let bowBox=(X.bow.length||X.set.length||X.wf.length)?`<div class="box bowl"><h3>Bowling</h3>${rows(X.bow)}${X.set.length?`<div class="sub">Set-up</div>${rows(X.set)}`:""}${chips(X.wf)}</div>`:"";
- let attBox=X.att.rows.length?`<div class="box bowl"><h3>Bowling attack</h3>${rows(X.att.rows)}${X.att.who.length?`<div class="sub">By bowler</div>${rows(X.att.who)}`:""}</div>`:"";
+ let attBox=(!nn&&X.att.rows.length)?`<div class="box bowl"><h3>Bowling attack</h3>${rows(X.att.rows)}${X.att.who.length?`<div class="sub">By bowler</div>${rows(X.att.who)}`:""}</div>`:"";
  let fldBox=(X.fld.length||X.ff.length)?`<div class="box fld"><h3>Fielding</h3>${rows(X.fld)}${chips(X.ff)}</div>`:"";
  body+=`<div class="cols"><div>${batBox}${fldBox}</div><div>${bowBox}${attBox}</div></div>`;
  if(X.days.length)body+=`<div class="box oth"><h3>Day by day</h3><div class="days">${X.days.map(x=>`<div class="day"><small>Day ${x.d}</small><b>${x.r?x.r+" runs":"–"}</b><span>${x.w?x.w+" wickets to take":""}</span></div>`).join("")}</div></div>`;
- if(sh&&sh.order&&sh.order.length)body+=`<div class="box oth"><h3>Playing XI</h3><div class="xi">${sh.order.map((n,i)=>`<div><i>${i+1}</i>${E(n)}${sameName(sh.cap,n)?`<span class="cw">C</span>`:sameName(sh.wk,n)?`<span class="cw">WK</span>`:""}</div>`).join("")}</div>${sh.twelfth?`<div class="sub">12th man: ${E(sh.twelfth)}</div>`:""}</div>`;
+ if(!nn&&sh&&sh.order&&sh.order.length)body+=`<div class="box oth"><h3>Playing XI</h3><div class="xi">${sh.order.map((n,i)=>`<div><i>${i+1}</i>${E(n)}${sameName(sh.cap,n)?`<span class="cw">C</span>`:sameName(sh.wk,n)?`<span class="cw">WK</span>`:""}</div>`).join("")}</div>${sh.twelfth?`<div class="sub">12th man: ${E(sh.twelfth)}</div>`:""}</div>`;
  if(X.msgs.length)body+=`<div class="msgs"><small>Key messages</small>${X.msgs.map(m=>`<div>${E(m)}</div>`).join("")}</div>`;
  let on=(p.opp.tags||[]).concat(p.opp.note?[p.opp.note]:[]);
  if(on.length)body+=`<div class="tpOppSec" style="display:none"><div class="box oth"><h3>Opposition notes (private)</h3><div class="chips" style="padding-top:8px">${on.map(x=>`<span class="chip">${E(x)}</span>`).join("")}</div></div></div><label class="noPrint tpOpt"><input type="checkbox" onchange="document.querySelector('.tpOppSec').style.display=this.checked?'':'none'"><span>Include opposition notes (private, leave off when sharing with players)</span></label>`;
  body+=`</div>`;
  _rptMast={k:"Match plan",t:E((c.team||"My Team")+" vs "+(c.opp||"Opposition"))};
- reportShell("Match plan",E(fmtDate(c.date||"")+(c.multi?" · Multi-day":" · Limited overs")+(c.tname?" · "+c.tname:"")),body,"tpOpen(TP.ref)")}
+ reportShell("Match plan",E(fmtDate(c.date||"")+(c.multi?" · Multi-day":" · Limited overs")+(c.tname?" · "+c.tname:"")+(nn?" · Team plan":"")),body,"tpOpen(TP.ref)")}
 
 function tpTextOld(c){let p=c.o.plan,B=p.bat||{},W=p.bowl||{},L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
  let bt=[];if(B.total)bt.push("Target "+B.total+" runs");if(B.declare)bt.push("Declare at "+B.declare);if(B.p100)bt.push(B.p100+"×100 partnership");if(B.p50)bt.push(B.p50+"×50 partnerships");if(B.open)bt.push("Opening stand "+B.open+"+");if(B.fifties)bt.push(B.fifties+" fifty"+(B.fifties>1?"s":""));
@@ -7819,9 +7821,12 @@ function tpTextOld(c){let p=c.o.plan,B=p.bat||{},W=p.bowl||{},L=[`${c.team||"My 
  if(bw.length||(W.focus||[]).length||dy.length){L.push("BOWLING & FIELDING");bw.forEach(t=>L.push("• "+t));(W.focus||[]).forEach(t=>L.push("• "+t));dy.forEach(t=>L.push("• "+t));L.push("")}
  if(p.msgs.length){L.push("KEY MESSAGES");p.msgs.forEach(t=>L.push("• "+t));L.push("")}
  L.push(tpCoach());return L.join("\n")}
-async function tpShare(){let t=tpText(TP.c);
- try{if(navigator.share){await navigator.share({text:t,title:"Match plan"});return}}catch(e){if(e&&e.name==="AbortError")return}
- modal(`<div class="sheetHead"><h2>Match plan to share</h2><button class="x" onclick="tpOpen(TP.ref)">×</button></div><textarea rows="12" readonly style="width:100%">${esc(t)}</textarea><a class="btn primary full" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a>`)}
+function tpShare(nn){let c=TP.c,sh=c.o.sheet;if(nn===undefined)nn=!(sh&&sh.released);let t=tpText(c,nn);
+ modal(`<div class="sheetHead"><h2>Share match plan</h2><button class="x" onclick="tpOpen(TP.ref)">×</button></div>
+ <label class="tpOpt"><input type="checkbox" ${nn?"checked":""} onchange="tpShare(this.checked)"><span>No names (leave out the bowling roles)</span></label>
+ <textarea id="tpShareTxt" rows="14" readonly style="width:100%">${esc(t)}</textarea>
+ <div class="toolbar" style="margin-top:10px;flex-wrap:wrap"><button class="btn primary" onclick="tpShareGo()">Share</button><a class="btn secondary" style="text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">WhatsApp</a><button class="btn secondary" onclick="tpOpen(TP.ref)">Back</button></div>`)}
+async function tpShareGo(){let t=document.getElementById("tpShareTxt").value;try{if(navigator.share){await navigator.share({text:t,title:"Match plan"});return}}catch(e){if(e&&e.name==="AbortError")return}try{await navigator.clipboard.writeText(t);alert("Copied. Paste it into your message.")}catch(e){alert("Press and hold the text to copy it.")}}
 // ---------- Plan vs result ----------
 function tvRows(m){
  let p=m.plan||{},t=matchTotals(m),rows=[],bat=p.bat||{},bowl=p.bowl||{},pv=m.pvr||{},po=pv.ours||[],pp=pv.opp||[],inn=m.innings||[];
