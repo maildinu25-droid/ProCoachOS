@@ -7561,18 +7561,24 @@ function tpBtns(m){let up=(m.date||"")>=today();let b="";
  if(m.plan&&(m.date||"")<=today())b+=`<button class="btn secondary" onclick="tvOpen('${m.id}')">Plan vs result</button>`;
  return b}
 // ---------- Team sheet ----------
+function tpReconcile(m){if(!m||!m.sheet)return;let xi=m.playingXI||[],sh=m.sheet;if(!xi.length)return;
+ sh.order=(sh.order||[]).filter(n=>xi.some(x=>sameName(x,n)));
+ xi.forEach(n=>{if(sh.order.length<11&&!sh.order.some(x=>sameName(x,n)))sh.order.push(n)});
+ sh.res=(sh.res||[]).filter(n=>!sh.order.some(x=>sameName(x,n)));
+ if(sh.cap&&!sh.order.some(x=>sameName(x,sh.cap)))sh.cap="";if(sh.wk&&!sh.order.some(x=>sameName(x,sh.wk)))sh.wk=""}
+function tsSyncOut(){let c=TP.c;if(c.kind!=="m")return;let m=c.o,o=m.sheet.order,rest=(m.playingXI||[]).filter(n=>!o.some(x=>sameName(x,n)));m.playingXI=o.concat(rest)}
 function tsOpen(ref){
  let c=tpCtx(ref);if(!c)return;let o=c.o;
  if(!o.sheet)o.sheet={order:(c.kind==="m"&&o.playingXI&&o.playingXI.length?o.playingXI.slice(0,11):[]),res:[],rep:"",start:"",venue:c.venue,notes:"",cap:"",wk:"",twelfth:""};
  if(!o.sheet.res)o.sheet.res=[];
- TP={ref,c,mode:"sheet",fresh:true};tsRender()}
+ if(c.kind==="m")tpReconcile(o);TP={ref,c,mode:"sheet",fresh:true};if(c.kind==="m"&&o.sheet.order.length&&!(o.playingXI||[]).length)tsSyncOut();tsRender()}
 function tsRender(){
  let {c}=TP,s=c.o.sheet,inXI=n=>s.order.some(x=>sameName(x,n)),inRes=n=>s.res.some(x=>sameName(x,n));
  let rows=s.order.map((n,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)"><b style="width:22px;text-align:right">${i+1}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(n)}</span><button type="button" class="btn ${sameName(s.cap,n)?"primary":"secondary"}" style="min-width:40px;min-height:40px;padding:0 8px" onclick="tsCW('cap',${i})">C</button><button type="button" class="btn ${sameName(s.wk,n)?"primary":"secondary"}" style="min-width:44px;min-height:40px;padding:0 8px" onclick="tsCW('wk',${i})">WK</button><button type="button" class="btn secondary iconBtn" aria-label="Move up" style="min-width:40px;min-height:40px" onclick="tsMove(${i},-1)">▲</button><button type="button" class="btn secondary iconBtn" aria-label="Move down" style="min-width:40px;min-height:40px" onclick="tsMove(${i},1)">▼</button><button type="button" class="btn danger iconBtn" aria-label="Remove" style="min-width:40px;min-height:40px" onclick="tsRm(${i})">×</button></div>`).join("");
- let avail=c.pool.filter(n=>!inXI(n)),resAvail=avail.filter(n=>!inRes(n));
- let addSel=`<select style="min-height:44px;flex:1;min-width:0" onchange="if(this.value){tsAdd(this.value)}"><option value="">${s.order.length>=11?"XI is full":"+ Add to XI"}</option>${avail.map(n=>`<option>${esc(n)}</option>`).join("")}</select>`;
- let resSel=`<select style="min-height:44px;flex:1;min-width:0" onchange="if(this.value){tsRes(this.value)}"><option value="">+ Add reserve</option>${resAvail.map(n=>`<option>${esc(n)}</option>`).join("")}</select>`;
- let resList=s.res.length?`<div style="margin-top:6px">${s.res.map(n=>`<button type="button" class="tpC on" onclick="tsRes(${JSON.stringify(n).replace(/"/g,"&quot;")})">${esc(n)} ×</button> `).join("")}</div>`:"";
+ let avail=c.pool.filter(n=>!inXI(n));
+ let J=n=>JSON.stringify(n).replace(/"/g,"&quot;");
+ let xiPick=tpGroup("xipick","Pick the XI",s.order.length+" of 11 chosen",c.pool.map(n=>`<label class="tpOpt"><input type="checkbox" ${inXI(n)?"checked":""} onchange="tsTick(${J(n)},this.checked)"><span>${esc(n)}</span></label>`).join("")||`<span class="muted">No squad players yet.</span>`);
+ let resPick=tpGroup("respick","Reserves",s.res.length?esc(s.res.join(", ")):"None",avail.map(n=>`<label class="tpOpt"><input type="checkbox" ${inRes(n)?"checked":""} onchange="tsRes(${J(n)})"><span>${esc(n)}</span></label>`).join("")||`<span class="muted">Everyone is in the XI.</span>`);
  let opts=(v)=>`<option value="">None</option>`+c.pool.filter(n=>!inXI(n)).map(n=>`<option ${sameName(v,n)?"selected":""}>${esc(n)}</option>`).join("");
  tpModal(`<div class="sheetHead"><h2>Team sheet</h2><button class="x" onclick="tsDone()">×</button></div>
  <p class="muted" style="margin-top:0">${esc(c.team||"My Team")} vs ${esc(c.opp||"Opposition")} · ${esc(fmtDate(c.date||""))}</p>
@@ -7580,15 +7586,16 @@ function tsRender(){
  <label>Venue<input value="${esc(s.venue)}" oninput="TP.c.o.sheet.venue=this.value;persistQuiet()"></label>
  <h3 style="margin:14px 0 4px">Playing XI <span class="muted" style="font-weight:400">(${s.order.length}/11, batting order)</span></h3>
  ${rows||`<p class="muted">Tap players below to add them in batting order.</p>`}
- <div style="display:flex;gap:8px;margin-top:10px">${addSel}${resSel}</div>${resList}
+ ${xiPick}${resPick}
  <label style="margin-top:8px">12th man<select onchange="TP.c.o.sheet.twelfth=this.value;persistQuiet()">${opts(s.twelfth)}${s.twelfth&&!inXI(s.twelfth)&&!c.pool.some(n=>sameName(n,s.twelfth))?`<option selected>${esc(s.twelfth)}</option>`:""}</select></label>
  <label>Notes for the team<textarea rows="3" placeholder="Kit, food, travel, anything to bring" oninput="TP.c.o.sheet.notes=this.value;persistQuiet()">${esc(s.notes)}</textarea></label>
- <div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" onclick="tsImage()">Share as image</button><button class="btn secondary" onclick="tsPrint()">Print / PDF</button>${c.kind==="m"?`<button class="btn secondary" onclick="tsAsXI()">Save as match XI</button>`:""}<button class="btn secondary" onclick="tsDone()">Done</button></div>`)}
+ <div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" onclick="tsImage()">Share as image</button><button class="btn secondary" onclick="tsPrint()">Print / PDF</button><button class="btn secondary" onclick="tsDone()">Done</button></div>`)}
 function tsDone(){closeM();save()}
-function tsAdd(n){let s=TP.c.o.sheet;if(s.order.length>=11){alert("The XI is full. Remove someone first.");return}s.res=s.res.filter(x=>!sameName(x,n));s.order.push(n);persistQuiet();tsRender()}
+function tsAdd(n){let s=TP.c.o.sheet;if(s.order.length>=11){alert("The XI is full. Remove someone first.");tsRender();return}if(s.order.some(x=>sameName(x,n))){tsRender();return}s.res=s.res.filter(x=>!sameName(x,n));s.order.push(n);if(TP.c.kind==="m"&&!(TP.c.o.playingXI||[]).some(x=>sameName(x,n)))TP.c.o.playingXI=(TP.c.o.playingXI||[]).concat(n);tsSyncOut();persistQuiet();tsRender()}
+function tsTick(n,on){if(on){tsAdd(n);return}let i=TP.c.o.sheet.order.findIndex(x=>sameName(x,n));if(i>-1)tsRm(i);else tsRender()}
 function tsRes(n){let s=TP.c.o.sheet;s.res=s.res.some(x=>sameName(x,n))?s.res.filter(x=>!sameName(x,n)):s.res.concat(n);persistQuiet();tsRender()}
-function tsRm(i){let s=TP.c.o.sheet,n=s.order[i];s.order.splice(i,1);if(sameName(s.cap,n))s.cap="";if(sameName(s.wk,n))s.wk="";persistQuiet();tsRender()}
-function tsMove(i,d){let a=TP.c.o.sheet.order,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];persistQuiet();tsRender()}
+function tsRm(i){let s=TP.c.o.sheet,n=s.order[i];s.order.splice(i,1);if(TP.c.kind==="m")TP.c.o.playingXI=(TP.c.o.playingXI||[]).filter(x=>!sameName(x,n));if(sameName(s.cap,n))s.cap="";if(sameName(s.wk,n))s.wk="";persistQuiet();tsRender()}
+function tsMove(i,d){let a=TP.c.o.sheet.order,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];tsSyncOut();persistQuiet();tsRender()}
 function tsCW(k,i){let s=TP.c.o.sheet,n=s.order[i];s[k]=sameName(s[k],n)?"":n;persistQuiet();tsRender()}
 function tsAsXI(){let c=TP.c;if(c.kind!=="m")return;c.o.playingXI=c.o.sheet.order.slice();persistQuiet();alert("Saved as the playing XI for this match.")}
 function tsLines(c){let s=c.o.sheet;return s.order.map((n,i)=>({n:n,no:i+1,cap:sameName(s.cap,n),wk:sameName(s.wk,n)}))}
@@ -8108,6 +8115,7 @@ function saveMatch(e){
  FIELDING_METRICS.forEach((_,i)=>delete m[`fieldRating_${i}`]);
  if(editingMatchId){let idx=db.matches.findIndex(x=>x.id===editingMatchId);if(idx>-1){let old=db.matches[idx];if(old.sheet&&!m.sheet)m.sheet=old.sheet;if(old.pvr&&!m.pvr)m.pvr=old.pvr;if(old.plan&&!m.plan)m.plan=old.plan;m.id=editingMatchId;db.matches[idx]=m}}
  else{m.id=uid("m");if(window._tpPend&&window._tpPend.tid===m.tournamentId){if(window._tpPend.sheet)m.sheet=window._tpPend.sheet;if(window._tpPend.plan)m.plan=window._tpPend.plan}window._tpPend=null;db.matches.push(m)}
+ try{tpReconcile(m)}catch(x){}
  editingMatchId=null;closeM();save();
 }
 function delMatch(id){if(confirm("Delete this match? This cannot be undone.")){db.matches=db.matches.filter(x=>x.id!==id);save()}}
