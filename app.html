@@ -8438,7 +8438,7 @@ function organisation(){
   </div>
   ${t.notes?`<p style="margin-top:8px">${esc(t.notes)}</p>`:""}
   <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:var(--fs-4)">Squad${squad.length?` (${squad.length})`:""}</b><div class="toolbar">${squad.length?`<button class="btn secondary" onclick="toggleTournamentSquad('${t.id}')">${tournamentSquadOpen[t.id]?"Hide Squad":"View Squad"}</button>`:""}<button class="btn secondary" onclick="manageTournamentSquad('${t.id}')">${squad.length?"Edit Squad":"+ Select Squad"}</button></div></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:var(--fs-4)">Squad${squad.length?` (${squad.length})`:""}</b><div class="toolbar">${squad.length||matchCount?`<button class="btn secondary" onclick="ptcList('${t.id}')">Player cards</button>`:""}${squad.length?`<button class="btn secondary" onclick="toggleTournamentSquad('${t.id}')">${tournamentSquadOpen[t.id]?"Hide Squad":"View Squad"}</button>`:""}<button class="btn secondary" onclick="manageTournamentSquad('${t.id}')">${squad.length?"Edit Squad":"+ Select Squad"}</button></div></div>
   ${squad.length?(tournamentSquadOpen[t.id]?`<div style="margin-top:8px">${squad.map(p=>`<span class="tag">${esc(p.name)}</span>`).join("")}</div>`:""):empty("No squad selected yet.")}
   </div>
   <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
@@ -13311,9 +13311,92 @@ function campToTournamentApply(id){
  t.squadPlayerIds=mode==="replace"?ids:[...new Set((t.squadPlayerIds||[]).concat(ids))];
  closeM();save();alert(ids.length+" player"+(ids.length===1?"":"s")+" now in the "+t.name+" squad ("+t.squadPlayerIds.length+" in total).");
 }
+// ===== v212: Player tournament card =====
+const PTC_EXTRA=[["Performed in the big games",1,"Tournament"],["Stepped up in the final",1,"Tournament"],["Handled knockout pressure",1,"Tournament"],["Adapted to the conditions",1,"Tournament"],["Consistency across the tournament",0,"Tournament"],["Starting well in matches",0,"Tournament"],["Handling knockout pressure",0,"Tournament"]];
+const PTC_NEXT=["Selected for the next squad. Well done.","Under consideration for the next squad. A final decision will follow.","Not selected this time. Work on the points above and we will review again."];
+function ptcOpts(){let d={stats:true,matches:true,tags:true,note:true,next:true};try{return Object.assign(d,JSON.parse(localStorage.getItem("ptcOpts")||"{}"))}catch(e){return d}}
+function ptcToggle(k,v){let o=ptcOpts();o[k]=v;try{localStorage.setItem("ptcOpts",JSON.stringify(o))}catch(e){}if(window._ptcRedo)window._ptcRedo()}
+function ptcMatches(t){return db.matches.filter(m=>m.tournamentId===t.id).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")))}
+function ptcNames(t){let ms=ptcMatches(t),A=matchStatsAgg(ms),names=[];(t.squadPlayerIds||[]).forEach(id=>{let p=db.players.find(x=>x.id===id&&!x.deletedAt);if(p)names.push(p.name)});A.players.forEach(p=>{if(!names.some(n=>sameName(n,p.name)))names.push(p.name)});return names}
+function ptcRec(t,n){return (t.pcards&&t.pcards[nameKey(n)])||{tags:[],note:"",next:""}}
+function ptcData(t,n){
+ let ms=ptcMatches(t),all=matchStatsAgg(ms),p=matchStatsAgg(ms,n).players[0]||{inns:0,bowlInns:0,ct:0,dr:0,st:0,ro:0,runs:0,w:0,ob:0,rc:0,balls:0,outs:0,hs:0,bw:-1,br:0,mats:{}};
+ let rows=[],bestBat=null,bestBowl=null;
+ ms.forEach(m=>{let b=(m.battingReview||[]).filter(r=>r&&sameName(r.name,n)),w=(m.bowlingReview||[]).filter(r=>r&&sameName(r.name,n)),f=(m.fieldingReview||[]).filter(r=>r&&sameName(r.name,n)),inXI=(m.playingXI||[]).some(x=>sameName(x,n));
+  if(!b.length&&!w.length&&!f.length&&!inXI)return;
+  let oc=matchResultOutcome(m),bt=b.map(r=>(+r.runs||0)+(isOutText(r.dismissal)?"":"*")+(+r.balls?" ("+(+r.balls)+")":"")).join(", "),
+   bw=w.map(r=>(+r.wickets||0)+"/"+(+r.runs||0)+" ("+(r.overs||0)+" ov)").join(", "),
+   fl=[];let ct=f.reduce((x,r)=>x+(+r.catches||0),0),st=f.reduce((x,r)=>x+(+r.stumpings||0),0),ro=f.reduce((x,r)=>x+(+r.runouts||0),0);if(ct)fl.push(ct+" ct");if(st)fl.push(st+" st");if(ro)fl.push(ro+" ro");
+  b.forEach(r=>{let ru=+r.runs||0;if(!bestBat||ru>bestBat.r)bestBat={r:ru,b:+r.balls||0,no:!isOutText(r.dismissal),opp:m.opp||""}});
+  w.forEach(r=>{let wk=+r.wickets||0,rc=+r.runs||0;if(!bestBowl||wk>bestBowl.w||(wk===bestBowl.w&&rc<bestBowl.rc))bestBowl={w:wk,rc,opp:m.opp||""}});
+  rows.push({opp:m.opp||"Opposition",stage:m.stage||"",res:oc==="Win"?"Won":oc==="Loss"?"Lost":oc==="Draw"?"Drawn":"",bat:bt,bowl:bw,fld:fl.join(", ")})});
+ let teamCatch=all.players.reduce((x,q)=>x+q.ct,0),teamDr=all.players.reduce((x,q)=>x+q.dr,0);
+ return {p,rows,bestBat,bestBowl,T:all.T,games:rows.length,catchPct:(p.ct+p.dr)?Math.round(p.ct*100/(p.ct+p.dr)):null,teamPct:(teamCatch+teamDr)?Math.round(teamCatch*100/(teamCatch+teamDr)):null,nM:ms.length}}
+function ptcTiles(d){let p=d.p,T=[["Matches",d.games]];
+ if(p.inns){T.push(["Runs",p.runs],["Average",batAvgText(p)]);if(p.balls)T.push(["Strike rate",batSrText(p)])}
+ if(p.bowlInns){T.push(["Wickets",p.w]);if(p.ob)T.push(["Economy",econText(p)]);if(p.bw>=0)T.push(["Best figures",p.bw+"/"+p.br])}
+ if(p.ct+p.st+p.ro)T.push(["Catches",p.ct],...(p.st?[["Stumpings",p.st]]:[]),...(p.ro?[["Run-outs",p.ro]]:[]));
+ return T}
+function ptcFacts(d){let L=[];if(d.bestBat&&d.bestBat.r>0)L.push("Best innings <b>"+d.bestBat.r+(d.bestBat.no?"*":"")+(d.bestBat.b?" off "+d.bestBat.b:"")+"</b> vs "+esc(d.bestBat.opp));
+ if(d.bestBowl&&d.bestBowl.w>0)L.push("Best spell <b>"+d.bestBowl.w+"/"+d.bestBowl.rc+"</b> vs "+esc(d.bestBowl.opp));
+ if(d.catchPct!==null)L.push("Catching <b>"+d.catchPct+"%</b>"+(d.teamPct!==null?" (team "+d.teamPct+"%)":""));return L}
+function ptcCardHtml(t,n,o){
+ let d=ptcData(t,n),r=ptcRec(t,n),pl=db.players.find(x=>sameName(x.name,n)&&!x.deletedAt),coach=campFbCoach(),E=esc;
+ let ini=n.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase(),chip=(x,g)=>`<span class="csChip ${g?"g":"a"}">${E(x)}</span>`,out=[];
+ let L=CAMP_REV_TAGS.concat(PTC_EXTRA),isG=x=>(L.find(q=>q[0]===x)||[0,1])[1]===1,g=(r.tags||[]).filter(isG),w=(r.tags||[]).filter(x=>!isG(x));
+ let T=d.T,rec=T.decided?`${T.wins} won, ${T.losses} lost${T.draws?", "+T.draws+" drawn":""}`:"";
+ let strip=[`<b>${E(t.name)}</b>`,d.nM?d.nM+" match"+(d.nM===1?"":"es"):"",rec?"Team: <b>"+rec+"</b>":"",t.stageReached?"Finished: <b>"+E(t.stageReached)+"</b>":""].filter(Boolean).join(" · ");
+ out.push(`<div class="fbSec"><div class="fbShort">${strip}</div></div>`);
+ if(o.stats){let tl=ptcTiles(d),fc=ptcFacts(d);if(d.games||tl.length>1){out.push(`<div class="fbSh">Your tournament</div><div class="fbTiles">${tl.map(([l,v])=>`<div class="fbTile"><b>${E(String(v))}</b><span>${E(l)}</span></div>`).join("")}</div>${fc.length?`<div style="font-size:13.5px;line-height:1.7;margin-top:8px">${fc.join(" · ")}</div>`:""}`)}}
+ if(o.matches&&d.rows.length){out.push(`<div class="fbSh">Match by match</div><table class="rptT" style="width:100%;min-width:0;font-size:13px"><tr><th>Match</th><th>Result</th><th>Bat</th><th>Bowl</th><th>Field</th></tr>${d.rows.map(x=>`<tr><td>${E(x.stage?x.stage+" v ":"v ")}${E(x.opp)}</td><td>${E(x.res||"–")}</td><td>${E(x.bat||"–")}</td><td>${E(x.bowl||"–")}</td><td>${E(x.fld||"–")}</td></tr>`).join("")}</table>`)}
+ if(o.tags&&g.length)out.push(`<div class="fbSh">What you did well</div><div>${g.map(x=>chip(x,1)).join("")}</div>`);
+ if(o.tags&&w.length)out.push(`<div class="fbSh">Work on next</div><div>${w.map(x=>chip(x,0)).join("")}</div>`);
+ if(o.note&&r.note)out.push(`<div class="fbSh">Coach's comment</div><div class="rcQ">${E(r.note)}</div>`);
+ if(o.next&&r.next)out.push(`<div class="fbSh">Next step</div><div class="fbNext">${E(r.next)}</div>`);
+ let dates=(t.startDate||t.endDate)?E(fmtDate(t.startDate)||"?")+(t.endDate&&t.endDate!==t.startDate?" → "+E(fmtDate(t.endDate)||"?"):""):"";
+ return `<div class="fbCard"><div class="fbHead"><div class="rcAv">${E(ini)}</div><div><b class="fbName">${E(n)}</b><small>${E([pl&&pl.role,pl&&pl.team].filter(Boolean).join(" · "))}</small></div></div>${out.join("\n")}<div class="fbFoot">${E(t.name)}${dates?" · "+dates:""}${coach?" · Coach: "+E(coach):""}</div></div>`}
+function ptcCtl(){let o=ptcOpts(),cb=(k,l)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:13.5px"><input type="checkbox" style="width:auto" ${o[k]?"checked":""} onchange="ptcToggle('${k}',this.checked)"> ${l}</label>`;
+ return `<details class="card noPrint" style="margin:10px 0"><summary style="cursor:pointer"><b style="font-size:13.5px">Include on the card</b> <span class="muted" style="font-size:12px">(only you see this)</span></summary>${cb("stats","Your tournament (numbers)")}${cb("matches","Match by match")}${cb("tags","Strengths and work-ons")}${cb("note","Coach's comment")}${cb("next","Next step")}</details>`}
+function ptcAttach(){let sh=document.getElementById("sheet");if(!sh)return;let m=sh.querySelector(".rptMast");if(m)m.insertAdjacentHTML("afterend",ptcCtl())}
+function ptcCard(tid,n){let t=db.tournaments.find(x=>x.id===tid);if(!t||!n)return;
+ _rptMast={k:"Player tournament card",t:esc(t.name)};window._ptcRedo=()=>ptcCard(tid,n);_rptRedo=window._ptcRedo;
+ reportShell(esc(n)+" — Tournament card",esc(t.name),`<div class="fbWrap">${ptcCardHtml(t,n,ptcOpts())}</div><div class="noPrint" style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" data-n="${esc(n)}" onclick="ptcEdit('${tid}',this.dataset.n)">Edit tags and comment</button><button class="btn secondary" data-n="${esc(n)}" onclick="ptcShare('${tid}',this.dataset.n)">Share / copy as text</button></div>`,"ptcList('"+tid+"')");
+ ptcAttach()}
+function ptcAll(tid){let t=db.tournaments.find(x=>x.id===tid);if(!t)return;let names=ptcNames(t);
+ _rptMast={k:"Player tournament cards",t:esc(t.name)};window._ptcRedo=()=>ptcAll(tid);_rptRedo=window._ptcRedo;
+ reportShell(esc(t.name)+" — Player cards",`${names.length} card${names.length===1?"":"s"} · one per page when printed`,`<div class="fbWrap">${names.map(n=>ptcCardHtml(t,n,ptcOpts())).join("")||empty("No players.")}</div>`,"ptcList('"+tid+"')");ptcAttach()}
+function ptcText(t,n){let d=ptcData(t,n),r=ptcRec(t,n),o=ptcOpts(),L=[n+" — "+t.name,""],strip=h=>String(h).replace(/<[^>]+>/g,"");
+ if(o.stats){ptcTiles(d).forEach(([l,v])=>L.push(l+": "+v));ptcFacts(d).forEach(x=>L.push(strip(x)));L.push("")}
+ if(o.matches&&d.rows.length){L.push("MATCH BY MATCH");d.rows.forEach(x=>L.push("• v "+x.opp+(x.res?" ("+x.res+")":"")+": "+[x.bat&&"bat "+x.bat,x.bowl&&"bowl "+x.bowl,x.fld].filter(Boolean).join(", ")));L.push("")}
+ let G=CAMP_REV_TAGS.concat(PTC_EXTRA),isG=x=>(G.find(q=>q[0]===x)||[0,1])[1]===1;
+ if(o.tags){let g=(r.tags||[]).filter(isG),w=(r.tags||[]).filter(x=>!isG(x));if(g.length){L.push("WHAT YOU DID WELL");g.forEach(x=>L.push("• "+x));L.push("")}if(w.length){L.push("WORK ON NEXT");w.forEach(x=>L.push("• "+x));L.push("")}}
+ if(o.note&&r.note){L.push("COACH'S COMMENT",r.note,"")}if(o.next&&r.next){L.push("NEXT STEP",r.next,"")}
+ let c=campFbCoach();if(c)L.push("Coach: "+c);return L.join("\n").trim()}
+async function ptcShare(tid,n){let t=db.tournaments.find(x=>x.id===tid);if(!t)return;let tx=ptcText(t,n);
+ try{if(navigator.share){await navigator.share({title:"Tournament card: "+n,text:tx});return}}catch(e){if(e&&e.name==="AbortError")return}
+ try{await navigator.clipboard.writeText(tx);alert("Card copied. Paste it into a message.")}catch(e){prompt("Copy this card:",tx)}}
+function ptcList(tid){let t=db.tournaments.find(x=>x.id===tid);if(!t)return;let names=ptcNames(t);
+ let rows=names.map(n=>{let d=ptcData(t,n),r=ptcRec(t,n),bits=[d.games+" match"+(d.games===1?"":"es")];if(d.p.inns)bits.push(d.p.runs+" runs");if(d.p.bowlInns)bits.push(d.p.w+" wkts");
+  let st=[(r.tags||[]).length?(r.tags.length+" tag"+(r.tags.length===1?"":"s")):"",r.note?"comment":"",r.next?"next step":""].filter(Boolean).join(" · ");
+  return `<div class="item" style="flex-wrap:wrap;align-items:center;gap:8px"><div style="flex:1;min-width:150px"><b>${esc(n)}</b><div class="muted" style="font-size:var(--fs-3)">${esc(bits.join(" · "))}</div><div style="font-size:var(--fs-3);color:${st?"var(--g)":"var(--muted)"}">${st||"Nothing added yet"}</div></div><div class="toolbar"><button class="btn secondary" style="min-height:44px" data-n="${esc(n)}" onclick="ptcEdit('${tid}',this.dataset.n)">Edit</button><button class="btn primary" style="min-height:44px" data-n="${esc(n)}" onclick="ptcCard('${tid}',this.dataset.n)">Card</button></div></div>`}).join("");
+ modal(`<div class="sheetHead"><h2>Player cards</h2><button class="x" onclick="closeM()">×</button></div><p class="muted" style="margin-top:0">${esc(t.name)} · one card for each player to share. Numbers come from your match reviews.</p>${names.length?`<div class="toolbar" style="margin-bottom:8px"><button class="btn primary" onclick="ptcAll('${tid}')">All cards (PDF)</button></div><div class="list">${rows}</div>`:empty("No squad or match data yet. Select a squad or add match reviews first.")}`)}
+function ptcEdit(tid,n){let t=db.tournaments.find(x=>x.id===tid);if(!t)return;let r=ptcRec(t,n),d=ptcData(t,n),pl=db.players.find(x=>sameName(x.name,n)&&!x.deletedAt),role=String((pl&&pl.role)||"")+" "+String((pl&&pl.bowlingType)||"");
+ let L=PTC_EXTRA.concat(CAMP_REV_TAGS),hide={Wicketkeeping:!(/keep|wk/i.test(role)||d.p.st>0),Bowling:!(d.p.bowlInns>0||/bowl|all/i.test(role)||(pl&&pl.bowlingType&&pl.bowlingType!=="None"))};
+ let groups=["Tournament"].concat(CAMP_TAG_GROUPS).filter(g=>!hide[g]),sel=r.tags||[];
+ let gh=groups.map(g=>{let items=L.filter(x=>x[2]===g),on=items.filter(x=>sel.includes(x[0])).length;if(!items.length)return"";
+  let one=(x)=>`<label class="tpOpt"><input type="checkbox" ${sel.includes(x[0])?"checked":""} data-t="${esc(x[0])}" onchange="ptcTag('${tid}',this.closest('.sheet,#sheet')?document.getElementById('ptcN').dataset.n:'',this.dataset.t,this.checked)"><span>${esc(x[0])}</span></label>`;
+  return `<details class="tpDD" ${window._ptcOpen&&window._ptcOpen[g]?"open":""} ontoggle="(window._ptcOpen=window._ptcOpen||{})['${g}']=this.open"><summary><span class="tpL">${g}</span><span class="tpV">${on?on+" chosen":"None"}</span></summary><div><div class="tpLab" style="margin-top:4px">Strengths</div>${items.filter(x=>x[1]===1).map(one).join("")}<div class="tpLab">Work on</div>${items.filter(x=>x[1]!==1).map(one).join("")}</div></details>`}).join("");
+ modal(`<div class="sheetHead"><h2>${esc(n)}</h2><button class="x" onclick="ptcList('${tid}')">×</button></div><p class="muted" id="ptcN" data-n="${esc(n)}" style="margin-top:0">${esc(t.name)} · tags, comment and next step for the card</p>
+ ${gh}<h3 style="margin:14px 0 4px">Coach's comment</h3><textarea rows="3" placeholder="One or two lines the player will read" oninput="ptcSet('${tid}',document.getElementById('ptcN').dataset.n,'note',this.value)">${esc(r.note||"")}</textarea>
+ <h3 style="margin:14px 0 4px">Next step</h3><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${PTC_NEXT.map((x,i)=>`<button type="button" class="tpC" onclick="ptcNext('${tid}',${i})">${["Selected","Under consideration","Not selected"][i]}</button>`).join("")}</div><textarea id="ptcNext" rows="2" placeholder="Or write your own" oninput="ptcSet('${tid}',document.getElementById('ptcN').dataset.n,'next',this.value)">${esc(r.next||"")}</textarea>
+ <div class="toolbar" style="margin-top:14px"><button class="btn primary" onclick="ptcCard('${tid}',document.getElementById('ptcN').dataset.n)">Preview card</button><button class="btn secondary" onclick="ptcList('${tid}')">Done</button></div>`)}
+function ptcRecW(t,n){if(!t.pcards)t.pcards={};let k=nameKey(n);if(!t.pcards[k])t.pcards[k]={tags:[],note:"",next:""};return t.pcards[k]}
+function ptcTag(tid,n,tag,on){let t=db.tournaments.find(x=>x.id===tid);if(!t)return;n=document.getElementById("ptcN").dataset.n;let r=ptcRecW(t,n),s=new Set(r.tags||[]);on?s.add(tag):s.delete(tag);r.tags=[...s];persistQuiet();let sh=document.getElementById("sheet"),y=sh.scrollTop;ptcEdit(tid,n);sh.scrollTop=y}
+function ptcSet(tid,n,k,v){let t=db.tournaments.find(x=>x.id===tid);if(!t)return;ptcRecW(t,n)[k]=v;persistQuiet()}
+function ptcNext(tid,i){let n=document.getElementById("ptcN").dataset.n,t=db.tournaments.find(x=>x.id===tid);if(!t)return;ptcRecW(t,n).next=PTC_NEXT[i];persistQuiet();document.getElementById("ptcNext").value=PTC_NEXT[i]}
 function playerTournamentsHtml(p){
  let ts=db.tournaments.filter(t=>(t.squadPlayerIds||[]).includes(p.id));if(!ts.length)return "";
- return `<h2 class="section">Tournament squads (${ts.length})</h2><div class="card">${ts.map(t=>`<div class="item"><div><b>${esc(t.name)}</b><div class="muted" style="font-size:var(--fs-3)">${esc(fmtDate(t.startDate))}${t.endDate&&t.endDate!==t.startDate?" → "+esc(fmtDate(t.endDate)):""}</div></div></div>`).join("")}</div>`;
+ return `<h2 class="section">Tournament squads (${ts.length})</h2><div class="card">${ts.map(t=>`<div class="item"><div><b>${esc(t.name)}</b><div class="muted" style="font-size:var(--fs-3)">${esc(fmtDate(t.startDate))}${t.endDate&&t.endDate!==t.startDate?" → "+esc(fmtDate(t.endDate)):""}</div></div><button class="btn secondary" style="min-height:44px" onclick="ptcCard('${t.id}',${JSON.stringify(p.name).replace(/"/g,"&quot;")})">Tournament card</button></div>`).join("")}</div>`;
 }
 /* --- dashboard camp card --- */
 function campDashHtml(){
