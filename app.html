@@ -592,22 +592,26 @@ html.hc .lkKey{border:2px solid var(--ink)}
 .vmCell.on{border-color:var(--g);box-shadow:0 0 0 2px var(--g)}
 .vmThumbs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .vmThumbs img{width:64px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer}
-/* v214 report type scale (print): body 10pt, tables 10pt, table heads 8pt, notes 9pt, labels 8pt */
+/* v216 report type scale (print): body 11pt, tables 11pt, table heads 9pt, notes 10pt, labels 9pt, section titles 12pt */
 @media print{
-.report .rptT td,.report .rptT td b,.report .rptT tr.tot td{font-size:10pt!important}
-.report .rptT th{font-size:8pt!important;padding-top:5px;padding-bottom:5px}
-.report .rptT td{padding-top:5px!important;padding-bottom:5px!important}
-.report .rptT td .muted,.report .rptT td small{font-size:8.5pt!important}
-.report .trRes{font-size:10pt!important}
-.report .muted,.report div.muted,.report .rptSec .muted,.report .rptSec div.muted,.report .card .muted,.report .rptT td .muted{font-size:9pt!important}.report .rptT td .muted{font-size:8.5pt!important}.report .rptT tr{break-inside:avoid;page-break-inside:avoid}.report .rptKey .kt,.report .rptKey div{font-size:8.5pt!important}
-.report .rptCover .muted{font-size:10pt!important}
-.report .trAw small{font-size:8pt!important}.report .trAw b{font-size:12.5pt!important}.report .trAw .muted{font-size:9pt!important}
-.report .trTiles span{font-size:8.5pt!important}.report .trStrip i{font-size:9pt!important}
-.report .anC,.report .anC b,.report .anC span,.report .anC div{font-size:10pt!important}
-.report .csBh span.muted{font-size:9pt!important}.report .csBh,.report .csBh b{font-size:10.5pt!important}
-.report .csBx,.report .csBx div{font-size:10pt}
-.report .kg b,.report .kg span,.report .rd{font-size:9pt!important}.report .rptKey .kt{font-size:8.5pt!important}
-.report .rptSec .card{font-size:10pt}
+.report .rptT td,.report .rptT td b,.report .rptT tr.tot td{font-size:11pt!important}
+.report .rptT th{font-size:9pt!important;padding-top:6px;padding-bottom:6px}
+.report .rptT td{padding-top:6px!important;padding-bottom:6px!important}
+.report .rptT td .muted,.report .rptT td small{font-size:9.5pt!important}
+.report .trRes{font-size:11pt!important}
+.report .muted,.report div.muted,.report .rptSec .muted,.report .rptSec div.muted,.report .card .muted{font-size:10pt!important}
+.report .rptT td .muted{font-size:9.5pt!important}
+.report .rptCover .muted,.report .rptCover li{font-size:11pt!important}
+.report .rptT tr{break-inside:avoid;page-break-inside:avoid}
+.report h2.rsh{font-size:12pt!important}
+.report .trAw small{font-size:9pt!important}.report .trAw b{font-size:14pt!important}.report .trAw .muted{font-size:10pt!important}
+.report .trTiles span{font-size:9.5pt!important}.report .trStrip i{font-size:10pt!important}
+.report .anC,.report .anC b,.report .anC span,.report .anC div{font-size:11pt!important}
+.report .csBh span.muted{font-size:10pt!important}.report .csBh,.report .csBh b{font-size:11.5pt!important}
+.report .csBx>div:not(.csBh),.report .csBx>div:not(.csBh) *{font-size:11pt!important}
+.report .kg b,.report .kg span,.report .rd{font-size:10pt!important}.report .rptKey .kt,.report .rptKey div{font-size:9.5pt!important}
+.report .rptSec .card,.report .rptSec .card div,.report .rptSec .card span,.report .rptSec .card b{font-size:11pt!important}.report .rptSec .card .muted,.report .rptSec .card div.muted{font-size:10pt!important}.report .rptSec .card .kt{font-size:9.5pt!important}
+.report .rptSec,.report .rptSec p,.report .rptSec li{font-size:11pt}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -9365,10 +9369,10 @@ function caInner(key){
  tx=x=>esc(nm?x.text:x.textG),
  row=(x,kind)=>`<div class="caRow"><button type="button" class="caCb${x.on?" on":""}${kind==="R"?" ar":""}" onclick="caTog('${sl}','${x.id}')" aria-label="Include in report">${x.on?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>':""}</button><div class="caTx${x.on?"":" off"}">${tx(x)}</div><a href="#" class="caEd" onclick="caEdit('${sl}','${x.id}');return false">Edit</a></div>`,
  ticked=k=>it[k].filter(x=>x.on),
- item=(x,c)=>{let t=tx(x),h=x.t?esc(x.t)+": ":"",body=h&&t.indexOf(h)===0?"<b>"+esc(x.t)+":</b> "+t.slice(h.length):t;return `<div style="display:flex;gap:7px;margin:0 0 5px;font-size:10pt;line-height:1.42;break-inside:avoid"><i style="flex:none;width:6px;height:6px;border-radius:50%;background:${c};margin-top:6px"></i><span>${body}</span></div>`},
- box=(lbl,col,bg,bd,arr)=>`<div style="background:${bg};border:1px solid ${bd};border-radius:11px;padding:9px 12px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid"><div style="font-size:8.5pt;font-weight:800;letter-spacing:.1em;color:${col};margin:0 0 6px">${lbl}</div>${arr.map(x=>item(x,col)).join("")}</div>`,
+ item=(x,c)=>{let t=tx(x),h=x.t?esc(x.t)+": ":"",body=h&&t.indexOf(h)===0?"<b>"+esc(x.t)+":</b> "+t.slice(h.length):t;return `<div style="display:flex;gap:7px;margin:0 0 6px;font-size:11pt;line-height:1.42;break-inside:avoid"><i style="flex:none;width:6px;height:6px;border-radius:50%;background:${c};margin-top:6px"></i><span>${body}</span></div>`},
+ box=(lbl,col,bg,bd,arr)=>`<div style="background:${bg};border:1px solid ${bd};border-radius:11px;padding:9px 12px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid"><div style="font-size:9.5pt;font-weight:800;letter-spacing:.1em;color:${col};margin:0 0 6px">${lbl}</div>${arr.map(x=>item(x,col)).join("")}</div>`,
  sOn=ticked("S"),rOn=ticked("R"),
- print=`<div class="printOnly caPrt">${view&&view.trim()?`<div style="border-left:4px solid #10b981;background:#f4f8f6;border-radius:10px;padding:10px 14px;font-size:10.5pt;line-height:1.55;white-space:pre-wrap;margin:0 0 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${esc(view)}</div>`:""}${sOn.length||rOn.length?`<div style="display:grid;grid-template-columns:${sOn.length&&rOn.length?"1fr 1fr":"1fr"};gap:8px;align-items:start">${sOn.length?box("STRENGTHS","#047857","#f0fdf4","#bbf7d0",sOn):""}${rOn.length?box("AREAS TO WORK ON","#b45309","#fffbeb","#fde68a",rOn):""}</div>`:""}</div>`,
+ print=`<div class="printOnly caPrt">${view&&view.trim()?`<div style="border-left:4px solid #10b981;background:#f4f8f6;border-radius:10px;padding:10px 14px;font-size:11.5pt;line-height:1.55;white-space:pre-wrap;margin:0 0 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${esc(view)}</div>`:""}${sOn.length||rOn.length?`<div style="display:grid;grid-template-columns:${sOn.length&&rOn.length?"1fr 1fr":"1fr"};gap:8px;align-items:start">${sOn.length?box("STRENGTHS","#047857","#f0fdf4","#bbf7d0",sOn):""}${rOn.length?box("AREAS TO WORK ON","#b45309","#fffbeb","#fde68a",rOn):""}</div>`:""}</div>`,
  scr=`<div class="noPrint caScr"><div class="card"><div class="caL">Overall view</div><textarea rows="5" placeholder="Your own words: how the group played, what you saw beyond the numbers, what comes next." onchange="caView('${sl}',this)" style="width:100%">${esc(view)}</textarea><div class="muted" style="font-size:12px;margin:4px 0">Printed as written.${st.view!==undefined&&c.defView?` <a href="#" onclick="caViewReset('${sl}');return false">Reset to auto text</a>`:""}</div></div>
  <div class="card"><div class="caL">How should players appear?</div><div class="caTog"><button type="button" class="${nm?"on":""}" onclick="caNames('${sl}',true)">Show names</button><button type="button" class="${nm?"":"on"}" onclick="caNames('${sl}',false)">Group only</button></div><div class="muted" style="font-size:12px;margin-top:6px">Group only removes player names from this section. Tables elsewhere in the report still show names.</div></div>
  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="caChip g">STRENGTHS</span><span class="muted" style="font-size:12px">Suggested from the data · tick to keep</span></div>${it.S.length?it.S.map(x=>row(x,"S")).join(""):`<div class="muted" style="margin:8px 0">No strengths suggested yet. Add your own below.</div>`}<a href="#" class="caAdd" onclick="caAdd('${sl}','S');return false">+ Add your own</a></div>
