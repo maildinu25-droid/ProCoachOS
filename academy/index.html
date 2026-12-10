@@ -416,6 +416,64 @@
   @media (max-width: 780px) {
     #main { padding: 18px; }
   }
+
+  /* ---- UI polish (audit) ---- */
+  select { padding: 10px 12px; }
+  select[multiple] { padding: 8px 10px; }
+  .itemCard { flex-wrap: wrap; }
+  .itemCard .itemMain { flex: 1 1 220px; min-width: 0; }
+  .itemCard .itemToolbar { flex: 0 1 auto; justify-content: flex-end; align-items: center; }
+  .itemToolbar { gap: 6px; }
+  .itemToolbar .btn, .entityCard .itemToolbar .btn { width: auto !important; flex: 0 0 auto; padding: 6px 12px; font-size: 12.5px; min-height: 34px; line-height: 1.2; box-shadow: none; }
+  .itemToolbar .btn.danger { margin-left: auto; order: 99; }
+  .entityCard .itemToolbar .btn.danger { margin-left: 0; }
+  .tagPill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; margin: 2px 4px 2px 0; }
+  @media (max-width: 760px) {
+    .itemCard { flex-direction: column; align-items: stretch; }
+    .itemCard .itemMain { flex: 0 0 auto; width: 100%; }
+    .itemCard .itemToolbar { width: 100%; justify-content: flex-start; padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--surface-border); }
+  }
+  input:not([type]), input[type=search], input[type=tel], input[type=url], input[type=password], input[type=time] { width: 100%; margin-bottom: 10px; }
+  #sheet label { font-size: 13.5px; font-weight: 600; color: var(--text-dim); }
+  #sheet label:has(input[type=checkbox]), #sheet label:has(input[type=radio]), #sheet .list-item label { font-size: inherit; font-weight: inherit; color: inherit; }
+  #sheet label > input, #sheet label > select, #sheet label > textarea { color: var(--text); font-weight: 400; }
+  .mpXi { display: flex; align-items: center; gap: 5px; padding: 7px 0; border-top: 1px solid var(--surface-border); }
+  .mpXi b { width: 20px; text-align: right; flex: none; }
+  .mpXi .btn { width: auto; min-width: 32px; padding: 5px 7px; font-size: 12px; box-shadow: none; flex: none; }
+  #sheet label > select { display: block; margin-top: 4px; }
+  /* match plan */
+  .mpTabs { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0 14px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .mpTabs::-webkit-scrollbar { display: none; }
+  .mpTabs .btn { width: auto; flex: 0 0 auto; padding: 7px 14px; font-size: 13px; box-shadow: none; white-space: nowrap; border-radius: 999px; }
+  .mpSug { background: var(--navy-2); border: 1px dashed var(--surface-border-hover, var(--surface-border)); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+  .mpSug .mpSugT { font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 6px; }
+  .mpSugChip { display: block; width: 100%; text-align: left; background: var(--mint); color: var(--green); border: 0; border-radius: 10px; padding: 8px 10px; margin: 5px 0 0; font-size: 13px; cursor: pointer; }
+  .mpSugChip b { display: block; font-size: 13px; }
+  .mpSugChip span { display: block; font-size: 11.5px; opacity: .8; margin-top: 1px; }
+  .mpCard { background: var(--navy-2); border: 1px solid var(--surface-border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .mpCard .mpCardHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .mpCard .mpCardHead b { font-size: 14px; }
+  .mpCard .mpCardHead .btn { width: auto; padding: 4px 12px; font-size: 12px; box-shadow: none; }
+  .mpCount { font-size: 12.5px; color: var(--text-dim); margin: 0 0 12px; }
+  .mpActs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .mpActs .btn { width: 100%; padding: 10px 8px; font-size: 13px; box-shadow: none; }
+  .mpActs .btn.wide { grid-column: 1 / -1; }
+  .mpSecH { font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--text-dim); margin: 16px 0 0; }
+  .mpdd { background: var(--navy-2); border: 1px solid var(--surface-border); border-radius: 12px; padding: 0 12px; margin: 8px 0; }
+  .mpdd summary { cursor: pointer; font-weight: 600; padding: 11px 0; font-size: 14px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .mpdd summary::-webkit-details-marker { display: none; }
+  .mpdd summary::after { content: '▾'; color: var(--text-dim); transition: transform .15s; }
+  .mpdd[open] summary::after { transform: rotate(180deg); }
+  .mpRow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; padding: 9px 0; border-top: 1px solid var(--surface-border); font-size: 13.5px; }
+  .mpRow > span:first-child { flex: 1 1 150px; min-width: 0; }
+  .mpRow .mpCtl { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .mpRow input, .mpRow select { max-width: 100%; margin: 0; }
+  .mpRow .btn { box-shadow: none; }
+  .mpChipRow { margin: 12px 0; }
+  .mpChipRow .mpLbl { font-size: 12px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px; }
+  .mpChipRow .btn, .mpChipRow button.btn { box-shadow: none; }
+  .link-btn { padding: 6px 8px; }
+  #report-output.rx-wrap { background: var(--navy-2); border: 1px solid var(--surface-border); border-radius: 12px; padding: 14px; margin-top: 12px; }
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -811,7 +869,7 @@
         <select id="dev-progress-plan"></select>
         <div class="form-row">
           <div style="flex:1;"><label class="field-label">Date</label><input type="date" id="dev-progress-date"></div>
-          <input type="number" id="dev-progress-rating" placeholder="Rating (1-10)" min="1" max="10">
+          <div style="flex:1;"><label class="field-label">Rating (1-10)</label><input type="number" id="dev-progress-rating" placeholder="1-10" min="1" max="10"></div>
         </div>
         <textarea id="dev-progress-note" placeholder="Note (optional)"></textarea>
         <button class="btn small" id="save-dev-progress-btn">Log progress</button>
@@ -1148,6 +1206,7 @@
         <div class="panelToolbar" style="margin-top:14px; margin-bottom:0;">
           <button class="btn primary" id="run-report-btn">Generate</button>
           <button class="btn ghost" id="export-report-btn">Export / Print (branded)</button>
+          <button class="btn ghost" id="print-options-btn" style="display:none;">Print options</button>
           <button class="btn ghost" id="save-report-btn" style="display:none;">Save Report</button>
         </div>
       </div>
@@ -1278,7 +1337,7 @@ const SUPABASE_URL = 'https://tjcrpnwmaadfcvdbthaz.supabase.co';
 // instead of silently staying stale. version.json must be redeployed
 // alongside this file on every future update, with a matching bump to
 // APP_BUILD_VERSION below — these two must always move together.
-const APP_BUILD_VERSION = '2026-12-10-16:18';
+const APP_BUILD_VERSION = '2026-12-10-16:43';
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -5425,11 +5484,11 @@ function sessionItemCard(s) {
     </div>
     <div class="itemToolbar">
       <button type="button" class="btn ghost" data-act="share">Share</button>
-      <button type="button" class="btn ghost" data-act="live">▶ Go live</button>
+      <button type="button" class="btn" data-act="live">▶ Go live</button>
       <button type="button" class="btn ghost" data-act="timer">⏱ Timer</button>
-      <button type="button" class="btn ghost" data-act="ground">🖨 Ground sheet</button>
+      <button type="button" class="btn ghost" data-act="ground">🖨 Sheet</button>
       <button type="button" class="btn ghost" data-act="remind">📅 Remind</button>
-      <button type="button" class="btn ghost" data-act="duplicate">Duplicate</button>
+      <button type="button" class="btn ghost" data-act="duplicate">Copy</button>
       <button type="button" class="btn ghost" data-act="edit">Edit</button>
       <button type="button" class="btn danger" data-act="delete">×</button>
     </div>`;
@@ -9419,6 +9478,7 @@ function updateReportControlVisibility() {
   document.getElementById('report-tournament-row').style.display = cfg.tournament ? 'block' : 'none';
   document.getElementById('report-season-row').style.display = cfg.season ? 'block' : 'none';
   document.getElementById('report-match-row').style.display = cfg.match ? 'block' : 'none';
+  document.getElementById('print-options-btn').style.display = /^rx-/.test(document.getElementById('report-type').value) ? '' : 'none';
 }
 document.getElementById('report-type').addEventListener('change', updateReportControlVisibility);
 
@@ -9480,6 +9540,7 @@ document.getElementById('run-report-btn').addEventListener('click', async () => 
   };
   const fn = runners[document.getElementById('report-type').value];
   if (!fn) return;
+  document.getElementById('report-output').classList.toggle('rx-wrap', /^rx-/.test(document.getElementById('report-type').value));
   await fn();
   document.getElementById('save-report-btn').style.display = planAllows('advanced_reports') ? '' : 'none';
 });
@@ -10112,9 +10173,29 @@ async function runAssessmentReport() {
   }).join('');
 }
 
+// ---- printing that survives iOS: window.print() is ignored on iPhone/iPad after any async gap (and
+// some iOS versions ignore it entirely), so on iOS we show a ready-to-print card whose button calls
+// print directly from the tap, plus an "open as page" link (Share > Print / Save to Files).
+const PC_NATIVE_PRINT = window.print.bind(window);
+const PC_IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function pcPrint(title, pageCss) {
+  if (!PC_IS_IOS) { try { PC_NATIVE_PRINT(); } catch (e) { showToast('Could not open the print dialog: ' + e.message, 'error'); } return; }
+  const pa = document.getElementById('print-area');
+  const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title || 'Report') + '</title><style>body{font-family:-apple-system,system-ui,sans-serif;margin:14px;color:#111;background:#fff}table{border-collapse:collapse}img{max-width:100%}.pcbar{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid #ddd;margin-bottom:10px}@media print{.pcbar{display:none}' + (pageCss || '') + '}</style></head><body><div class="pcbar"><button onclick="window.print()" style="font-size:16px;padding:8px 14px">Print / Save PDF</button> <span style="color:#666;font-size:13px">Or use Share, then Print or Save to Files.</span></div>' + pa.innerHTML + '</body></html>';
+  let url = ''; try { url = URL.createObjectURL(new Blob([doc], { type: 'text/html' })); } catch (e) { /* ignore */ }
+  openSheet(sheetHead('Ready to print') + '<p style="margin-top:0">Your report is ready. Tap Print. If nothing opens, use the page link, then Share and choose Print or Save to Files.</p><button type="button" class="btn primary" id="pcp-go" style="width:100%">Print</button>' + (url ? `<a href="${url}" target="_blank" rel="noopener" class="btn ghost" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Open as page (Share, Print or Save PDF)</a>` : '') + (navigator.share ? '<button type="button" class="btn ghost" id="pcp-share" style="width:100%;margin-top:10px">Share as file</button>' : ''));
+  document.getElementById('pcp-go').onclick = () => { try { PC_NATIVE_PRINT(); } catch (e) { showToast('Print is blocked: ' + e.message + '. Use the page link instead.', 'error'); } };
+  const sh = document.getElementById('pcp-share'); if (sh) sh.onclick = async () => { try { const f = new File([doc], (title || 'report').replace(/[^\w\- ]+/g, '') + '.html', { type: 'text/html' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: title || 'Report' }); else await navigator.share({ title: title || 'Report', url }); } catch (e) { /* cancelled */ } };
+}
+let PW_ORG = null;
 async function printWithBranding(title, contentHtml, opts) {
-  const { data: org, error: orgErr } = await supabase.from('organizations').select('name, logo_url, brand_color, report_footer').eq('id', currentOrgId).single();
-  if (orgErr) console.error('Print (branding):', orgErr); // non-fatal — falls back to an unbranded print below
+  let org = PW_ORG && PW_ORG.id === currentOrgId ? PW_ORG : null;
+  if (!org) {
+    try {
+      const r = await Promise.race([supabase.from('organizations').select('id, name, logo_url, brand_color, report_footer').eq('id', currentOrgId).single(), new Promise(res => setTimeout(() => res({ timeout: true }), 4000))]);
+      if (r && r.data) { org = PW_ORG = r.data; } else if (r && r.error) console.error('Print (branding):', r.error);
+    } catch (e) { console.error('Print (branding):', e); } // non-fatal — falls back to an unbranded print below
+  }
   const brandColor = org?.brand_color || '#10b981';
   const printArea = document.getElementById('print-area');
   printArea.innerHTML = `
@@ -10131,9 +10212,10 @@ async function printWithBranding(title, contentHtml, opts) {
   `;
   let ps = null;
   if (opts) { ps = document.createElement('style'); ps.textContent = `@page{size:${opts.paper} ${opts.orient};margin:12mm}@media print{#print-area{zoom:${(opts.zoom || 100) / 100}}}`; document.head.appendChild(ps); }
-  window.print();
+  pcPrint(title, opts ? `@page{size:${opts.paper} ${opts.orient};margin:12mm}` : '');
   if (ps) setTimeout(() => ps.remove(), 1500);
 }
+document.getElementById('print-options-btn').addEventListener('click', () => openSheet(rxPrintOptionsHtml()));
 document.getElementById('export-report-btn').addEventListener('click', async () => {
   const outputEl = document.getElementById('report-output');
   if (!outputEl.innerHTML.trim() || outputEl.querySelector('.empty-state')) {
@@ -10143,7 +10225,7 @@ document.getElementById('export-report-btn').addEventListener('click', async () 
   }
   const typeSelect = document.getElementById('report-type');
   const reportLabel = typeSelect.value === 'custom-report' ? crbLastTitle : typeSelect.selectedOptions[0].textContent;
-  if (/^rx-/.test(typeSelect.value)) { openSheet(rxPrintOptionsHtml()); return; }
+  if (/^rx-/.test(typeSelect.value)) { await printWithBranding(reportLabel, outputEl.innerHTML, RX.opts); return; }
   await printWithBranding(reportLabel, outputEl.innerHTML);
 });
 
@@ -10547,7 +10629,7 @@ function printCertificate() {
   let style = document.getElementById('cert-print-style');
   if (!style) { style = document.createElement('style'); style.id = 'cert-print-style'; document.head.appendChild(style); }
   style.textContent = '@page { size: landscape; margin: 10mm; }';
-  window.print();
+  pcPrint('Certificate');
 }
 window.addEventListener('afterprint', () => { const s = document.getElementById('cert-print-style'); if (s) s.remove(); });
 document.getElementById('open-certificate-btn').addEventListener('click', openCertificateGenerator);
@@ -10906,25 +10988,25 @@ function mpSuggest() {
 }
 function mpOppPrev() { const c = MP.c; return null; }
 function mpHeadHtml(title) { const c = MP.c; return `<div class="sheetHead"><h2>${esc(title)}</h2><button type="button" class="xBtn" data-action="close-sheet">×</button></div><p class="muted" style="margin-top:0">${esc(c.team)} vs ${esc(c.opp)} · ${esc(c.date)}${c.venue ? ' · ' + esc(c.venue) : ''}${c.tname ? ' · ' + esc(c.tname) : ''}${c.multi ? ' · multi-day' : ''}</p>`; }
-function mpTabsHtml() { return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">${TP_TABS.map(([k, l]) => { const on = (MP.view === 'sum' && k === 'sum') || (MP.view === 'edit' && MP.tab === k); const n = k === 'sum' || k === 'notes' ? '' : mpTabCount(k); return `<button type="button" class="btn ${on ? 'primary' : 'ghost'}" style="width:auto;padding:5px 12px" data-mp="tab" data-v="${k}">${l}${n ? ` (${n})` : ''}</button>`; }).join('')}</div>`; }
+function mpTabsHtml() { return `<div class="mpTabs">${TP_TABS.map(([k, l]) => { const on = (MP.view === 'sum' && k === 'sum') || (MP.view === 'edit' && MP.tab === k); const n = k === 'sum' || k === 'notes' ? '' : mpTabCount(k); return `<button type="button" class="btn ${on ? 'primary' : 'ghost'}" data-mp="tab" data-v="${k}">${l}${n ? ` (${n})` : ''}</button>`; }).join('')}</div>`; }
 function mpTabCount(tab) { const p = mpPlan(); return TPT.filter(t => t.tab === tab && mpAppliesFix(t, MP.c.multi) && mpIsSet(t)).length + ((p[tab] && p[tab].focus) || []).length; }
-function mpBarHtml() { return `<div class="panelToolbar" style="margin-top:14px;flex-wrap:wrap"><button type="button" class="btn secondary" style="width:auto" data-mp="goview" data-v="sheet">Team sheet</button><button type="button" class="btn secondary" style="width:auto" data-mp="goview" data-v="share">Share</button><button type="button" class="btn secondary" style="width:auto" data-mp="print">Print / PDF</button>${MP.c.kind === 'm' && (MP.c.date || '') <= new Date().toISOString().slice(0, 10) ? '<button type="button" class="btn secondary" style="width:auto" data-mp="goview" data-v="vs">Plan vs result</button>' : ''}</div>`; }
-function mpChip(path, label, on, max) { return `<button type="button" class="btn ${on ? 'primary' : 'ghost'}" style="width:auto;padding:3px 10px;font-size:12px;margin:2px 4px 2px 0" data-mp="chip" data-path="${esc(path)}" data-v="${esc(label)}" data-max="${max || 0}">${esc(label)}</button>`; }
+function mpBarHtml() { return `<div class="mpSecH">Share and review</div><div class="mpActs" style="margin-top:8px"><button type="button" class="btn ghost" data-mp="goview" data-v="sheet">Team sheet</button><button type="button" class="btn ghost" data-mp="goview" data-v="share">Share</button><button type="button" class="btn ghost" data-mp="print">Print / PDF</button>${MP.c.kind === 'm' && (MP.c.date || '') <= new Date().toISOString().slice(0, 10) ? '<button type="button" class="btn ghost" data-mp="goview" data-v="vs">Plan vs result</button>' : ''}</div>`; }
+function mpChip(path, label, on, max) { return `<button type="button" class="btn ${on ? 'primary' : 'ghost'}" style="width:auto;padding:5px 11px;font-size:12.5px;margin:3px 4px 3px 0;box-shadow:none" data-mp="chip" data-path="${esc(path)}" data-v="${esc(label)}" data-max="${max || 0}">${esc(label)}</button>`; }
 function mpChips(path, list, label, custom) {
   const cur = mpGet(mpPlan(), path) || [], all = list.concat(cur.filter(t => !list.includes(t)));
-  return `<div style="margin:8px 0"><div class="muted" style="font-size:12px;font-weight:600">${esc(label)}</div>${all.map(t => mpChip(path, t, cur.includes(t))).join('')}${custom ? `<div style="display:flex;gap:6px;margin-top:4px"><input id="mp-custom-${path.replace(/\./g, '_')}" placeholder="Add your own" style="flex:1"><button type="button" class="btn ghost" style="width:auto" data-mp="addcustom" data-path="${esc(path)}">Add</button></div>` : ''}</div>`;
+  return `<div class="mpChipRow">${label ? `<div class="mpLbl">${esc(label)}</div>` : ''}${all.map(t => mpChip(path, t, cur.includes(t))).join('')}${custom ? `<div style="display:flex;gap:6px;margin-top:6px"><input id="mp-custom-${path.replace(/\./g, '_')}" placeholder="Add your own" style="flex:1;margin:0"><button type="button" class="btn ghost" style="width:auto;box-shadow:none" data-mp="addcustom" data-path="${esc(path)}">Add</button></div>` : ''}</div>`;
 }
 function mpRowHtml(t) {
   const b = mpBase(), m = MP.c.multi, v = mpGet(mpPlan(), t.p), set = mpIsSet(t);
   const V = (x, ...a) => typeof x === 'function' ? x(...a) : x;
   let ctl = '';
-  if (!set) return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border,#2a3441)"><span class="muted">${esc(t.l)}</span><button type="button" class="link-btn" data-mp="add" data-path="${t.p}">+ Add</button></div>`;
+  if (!set) return `<div class="mpRow"><span class="muted">${esc(t.l)}</span><button type="button" class="link-btn" data-mp="add" data-path="${t.p}">+ Add</button></div>`;
   if (t.k === 'n') { const u = String(t.u || '').trim(); ctl = `<span style="display:flex;align-items:center;gap:6px"><button type="button" class="btn ghost" style="width:34px;padding:2px" data-mp="step" data-path="${t.p}" data-d="-1">−</button><b style="min-width:70px;text-align:center">${esc(String(v))}${u ? ' ' + esc(u) : ''}</b><button type="button" class="btn ghost" style="width:34px;padding:2px" data-mp="step" data-path="${t.p}" data-d="1">+</button></span>`; }
   else if (t.k === 't') ctl = '<b>Yes</b>';
   else if (t.k === 's') ctl = `<select data-mp="sel" data-path="${t.p}" style="max-width:220px">${t.list.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   else ctl = `<input data-mp="txt" data-path="${t.p}" value="${esc(v)}" style="max-width:240px" placeholder="e.g. chasing 200">`;
   const hint = t.hint ? V(t.hint, b) : '';
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border,#2a3441)"><span>${esc(t.l)}${hint ? `<div class="muted" style="font-size:11.5px">${esc(hint)}</div>` : ''}</span><span style="display:flex;align-items:center;gap:6px">${ctl}<button type="button" class="link-btn danger" data-mp="clear" data-path="${t.p}">✕</button></span></div>`;
+  return `<div class="mpRow"><span>${esc(t.l)}${hint ? `<div class="muted" style="font-size:11.5px">${esc(hint)}</div>` : ''}</span><span class="mpCtl">${ctl}<button type="button" class="link-btn danger" data-mp="clear" data-path="${t.p}">✕</button></span></div>`;
 }
 function mpTabBody(tab) {
   const c = MP.c, p = mpPlan(); let h = '';
@@ -10937,21 +11019,21 @@ function mpTabBody(tab) {
   TP_GROUPS[tab].forEach(g => {
     const items = TPT.filter(t => t.tab === tab && t.g === g && mpAppliesFix(t, c.multi)); if (!items.length) return;
     const n = items.filter(mpIsSet).length;
-    h += `<details class="mpdd" data-dd="${tab}-${g}" ${MP.dd[tab + '-' + g] || n ? 'open' : ''} style="margin:6px 0"><summary style="cursor:pointer;font-weight:600;padding:4px 0">${esc(g)} <span class="muted" style="font-weight:400">${n ? n + ' set' : ''}</span></summary>${items.map(mpRowHtml).join('')}</details>`;
+    h += `<details class="mpdd" data-dd="${tab}-${g}" ${MP.dd[tab + '-' + g] || n ? 'open' : ''}><summary><span>${esc(g)} ${n ? `<span class="tagPill" style="margin-left:6px">${n} set</span>` : ''}</span></summary>${items.map(mpRowHtml).join('')}</details>`;
   });
   if (tab === 'bat') h += mpChips('bat.focus', TP_BAT_FOCUS, 'Batting focus', true);
   if (tab === 'fld') h += mpChips('fld.focus', TP_FLD_FOCUS, 'Fielding focus', true);
   if (tab === 'bowl') {
     const use = (p.bowl.use || []);
-    h += `<div style="margin:10px 0"><div class="muted" style="font-size:12px;font-weight:600">Bowling attack <span style="font-weight:400">(who will bowl)</span></div>${c.pool.map(id => `<button type="button" class="btn ${use.includes(id) ? 'primary' : 'ghost'}" style="width:auto;padding:3px 10px;font-size:12px;margin:2px 4px 2px 0" data-mp="use" data-v="${id}">${esc(mpPn(id))}</button>`).join('')}</div>`;
-    if (use.length) (c.multi ? TP_ROLES_MD : TP_ROLES_LO).forEach(([path, label]) => { const cur = mpGet(p, path) || []; h += `<div style="margin:4px 0"><span class="muted" style="font-size:12px;font-weight:600">${label}</span><div>${use.map(id => `<button type="button" class="btn ${cur.includes(id) ? 'primary' : 'ghost'}" style="width:auto;padding:2px 9px;font-size:11.5px;margin:2px 4px 2px 0" data-mp="role" data-path="${path}" data-v="${id}">${esc(mpPn(id))}</button>`).join('')}</div></div>`; });
+    h += `<div class="mpChipRow"><div class="mpLbl">Bowling attack <span style="font-weight:400">(who will bowl)</span></div>${c.pool.map(id => `<button type="button" class="btn ${use.includes(id) ? 'primary' : 'ghost'}" style="width:auto;padding:5px 11px;font-size:12.5px;margin:3px 4px 3px 0;box-shadow:none" data-mp="use" data-v="${id}">${esc(mpPn(id))}</button>`).join('')}</div>`;
+    if (use.length) (c.multi ? TP_ROLES_MD : TP_ROLES_LO).forEach(([path, label]) => { const cur = mpGet(p, path) || []; h += `<div class="mpChipRow" style="margin:8px 0"><div class="mpLbl">${label}</div><div>${use.map(id => `<button type="button" class="btn ${cur.includes(id) ? 'primary' : 'ghost'}" style="width:auto;padding:4px 10px;font-size:12px;margin:3px 4px 3px 0;box-shadow:none" data-mp="role" data-path="${path}" data-v="${id}">${esc(mpPn(id))}</button>`).join('')}</div></div>`; });
     h += mpChips('bowl.focus', TP_BOWL_FOCUS, 'Bowling focus', true);
   }
   return h;
 }
 function mpSugBanner() {
   const s = mpSuggest(); if (!s.length) return '';
-  return `<div class="card" style="margin-bottom:8px"><b>Suggested from recent matches</b>${s.map((x, i) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0"><span style="font-size:13px"><b>${esc(x.t)}</b> <span class="muted">${esc(x.h)}</span></span><button type="button" class="btn small" data-mp="addsug" data-v="${i}">Add</button></div>`).join('')}</div>`;
+  return `<div class="mpSug"><div class="mpSugT">Suggested from recent matches · tap to add</div>${s.map((x, i) => `<button type="button" class="mpSugChip" data-mp="addsug" data-v="${i}"><b>+ ${esc(x.t)}</b><span>${esc(x.h)}</span></button>`).join('')}</div>`;
 }
 function mpLines() {
   const p = mpPlan(), c = MP.c, out = { bat: [], bowl: [], fld: [], days: [] };
@@ -10967,15 +11049,15 @@ function mpSummaryHtml() {
   let rows = []; try { rows = mpVsRows(); } catch (e) { console.warn(e); }
   const MAN = /^(wMax|batOut|followOn|draw|scn|bplanB|wplanB|spinBy|chase|field|bf|wf|ff|mg)/, tot = rows.length, man = rows.filter(r => MAN.test(r.k)).length;
   const pill = r => `<span class="tagPill" style="margin:2px 4px 2px 0">${E(r[0])} <b>${E(r[1])}</b></span>`, tag = x => `<span class="tagPill" style="margin:2px 4px 2px 0;opacity:.85">${E(x)}</span>`;
-  const card = (title, tab, items) => `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><b>${title}</b><button type="button" class="link-btn" data-mp="tab" data-v="${tab}">Edit</button></div>${items ? `<div style="margin-top:4px">${items}</div>` : '<div class="muted" style="font-size:12.5px">Nothing set</div>'}</div>`;
+  const card = (title, tab, items) => `<div class="mpCard"><div class="mpCardHead"><b>${title}</b><button type="button" class="btn ghost" data-mp="tab" data-v="${tab}">Edit</button></div>${items ? `<div>${items}</div>` : '<div class="muted" style="font-size:12.5px">Nothing set</div>'}</div>`;
   const attN = (p.bowl.use || []).length;
   const days = X.days.map(x => `<span class="tagPill">Day ${x.d} <b>${[x.r ? x.r + ' runs' : '', x.w ? x.w + ' wkts' : ''].filter(Boolean).join(' · ')}</b></span>`).join('');
-  return `${mpHeadHtml('Match plan')}${mpTabsHtml()}<div class="muted" style="margin-bottom:8px">${tot ? `${tot} targets set · ${tot - man} scored automatically · ${man} need your tap after the match` : 'No targets set yet'}</div>${mpSugBanner()}
+  return `${mpHeadHtml('Match plan')}${mpTabsHtml()}<div class="mpCount">${tot ? `${tot} targets set · ${tot - man} scored automatically · ${man} need your tap after the match` : 'No targets set yet'}</div>${mpSugBanner()}
     ${card('Batting', 'bat', X.bat.map(pill).join('') + (p.bat.focus || []).map(tag).join(''))}
     ${card('Bowling', 'bowl', X.bowl.map(pill).join('') + (attN ? `<span class="tagPill">Attack <b>${attN} bowler${attN > 1 ? 's' : ''}</b></span>` : '') + (p.bowl.focus || []).map(tag).join(''))}
     ${card('Fielding', 'fld', X.fld.map(pill).join('') + (p.fld.focus || []).map(tag).join(''))}${days ? card('Day by day', 'bat', days) : ''}
     ${card('Messages and notes', 'notes', (p.msgs || []).map(tag).join('') + ((p.opp.tags || []).length || p.opp.note ? '<span class="tagPill">Opposition notes <b>private</b></span>' : ''))}
-    <div class="panelToolbar" style="flex-wrap:wrap"><button type="button" class="btn primary" style="width:auto" data-mp="tab" data-v="bat">Edit plan</button><button type="button" class="btn secondary" style="width:auto" data-mp="goview" data-v="choose">Template or copy</button><button type="button" class="btn secondary" style="width:auto" data-mp="savetpl">Save as my template</button></div>${mpBarHtml()}`;
+    <div class="mpActs"><button type="button" class="btn primary wide" data-mp="tab" data-v="bat">Edit plan</button><button type="button" class="btn ghost" data-mp="goview" data-v="choose">Template or copy</button><button type="button" class="btn ghost" data-mp="savetpl">Save as my template</button></div>${mpBarHtml()}`;
 }
 async function mpChooseHtml() {
   const c = MP.c;
@@ -11006,7 +11088,7 @@ function mpSyncXI() {
 }
 function mpSheetHtml() {
   const c = MP.c, s = MP.row.sheet, inXI = id => s.order.includes(id), inRes = id => s.res.includes(id);
-  const rows = s.order.map((id, i) => `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border,#2a3441)"><b style="width:22px;text-align:right">${i + 1}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(mpPn(id))}</span><button type="button" class="btn ${s.cap === id ? 'primary' : 'ghost'}" style="width:40px;padding:4px" data-mp="cw" data-k="cap" data-v="${id}">C</button><button type="button" class="btn ${s.wk === id ? 'primary' : 'ghost'}" style="width:44px;padding:4px" data-mp="cw" data-k="wk" data-v="${id}">WK</button><button type="button" class="btn ghost" style="width:34px;padding:4px" data-mp="mv" data-i="${i}" data-d="-1">↑</button><button type="button" class="btn ghost" style="width:34px;padding:4px" data-mp="mv" data-i="${i}" data-d="1">↓</button><button type="button" class="btn ghost" style="width:34px;padding:4px" data-mp="rm" data-v="${id}">✕</button></div>`).join('');
+  const rows = s.order.map((id, i) => `<div class="mpXi"><b>${i + 1}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(mpPn(id))}</span><button type="button" class="btn ${s.cap === id ? 'primary' : 'ghost'}"  data-mp="cw" data-k="cap" data-v="${id}">C</button><button type="button" class="btn ${s.wk === id ? 'primary' : 'ghost'}"  data-mp="cw" data-k="wk" data-v="${id}">WK</button><button type="button" class="btn ghost"  data-mp="mv" data-i="${i}" data-d="-1">↑</button><button type="button" class="btn ghost"  data-mp="mv" data-i="${i}" data-d="1">↓</button><button type="button" class="btn ghost"  data-mp="rm" data-v="${id}">✕</button></div>`).join('');
   const avail = c.pool.filter(id => !inXI(id));
   return `${mpHeadHtml('Team sheet')}<div class="muted" style="font-size:12px;margin-bottom:8px">${s.released ? 'XI released: plans share with names unless you switch names off.' : 'XI not released: plans print and share without names until you press Release XI.'}</div>
     <div class="formgrid"><label>Report time<input type="time" data-mp="sf" data-k="rep" value="${esc(s.rep)}"></label><label>Start time<input type="time" data-mp="sf" data-k="start" value="${esc((s.start || '').slice(0, 5))}"></label><label class="full">Venue<input data-mp="sf" data-k="venue" value="${esc(s.venue)}"></label></div>
@@ -11015,7 +11097,7 @@ function mpSheetHtml() {
     <details style="margin-top:8px" ${MP.dd.res ? 'open' : ''} data-dd="res"><summary style="cursor:pointer;font-weight:600">Reserves <span class="muted" style="font-weight:400">${s.res.length ? esc(s.res.map(mpPn).join(', ')) : 'None'}</span></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin-top:6px">${avail.map(id => `<label class="grid-check-btn ${inRes(id) ? 'is-checked' : ''}"><input type="checkbox" data-mp="res" data-v="${id}" ${inRes(id) ? 'checked' : ''}><span>${esc(mpPn(id))}</span></label>`).join('') || '<span class="muted">Everyone is in the XI.</span>'}</div></details>
     <label style="display:block;margin-top:8px">12th man<select data-mp="sf" data-k="twelfth"><option value="">None</option>${avail.map(id => `<option value="${id}" ${s.twelfth === id ? 'selected' : ''}>${esc(mpPn(id))}</option>`).join('')}</select></label>
     <label style="display:block;margin-top:8px">Notes for the team<textarea data-mp="sf" data-k="notes" placeholder="Kit, food, travel, anything to bring" style="width:100%;min-height:70px">${esc(s.notes)}</textarea></label>
-    <div class="panelToolbar" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn ${s.released ? 'primary' : 'secondary'}" style="width:auto" data-mp="release">${s.released ? 'XI released ✓' : 'Release XI'}</button><button type="button" class="btn primary" style="width:auto" data-mp="image">Share as image</button><button type="button" class="btn secondary" style="width:auto" data-mp="printsheet">Print / PDF</button><button type="button" class="btn secondary" style="width:auto" data-mp="goview" data-v="sum">Match plan</button></div>`;
+    <div class="mpActs"><button type="button" class="btn ${s.released ? 'ghost' : 'primary'} wide" data-mp="release">${s.released ? 'XI released ✓' : 'Release XI'}</button><button type="button" class="btn ghost" data-mp="image">Share as image</button><button type="button" class="btn ghost" data-mp="printsheet">Print / PDF</button><button type="button" class="btn ghost wide" data-mp="goview" data-v="sum">Back to match plan</button></div>`;
 }
 function mpSheetLines() { const s = MP.row.sheet; return s.order.map((id, i) => ({ n: mpPn(id), no: i + 1, cap: s.cap === id, wk: s.wk === id })); }
 async function mpSheetImage() {
@@ -11543,7 +11625,7 @@ function rxLine(vals, o) {
 function rxSpark(vals, col) { vals = vals.filter(x => x != null); if (vals.length < 2) return ''; const w = 70, h = 18, mn = Math.min(...vals), mx = Math.max(...vals), rg = (mx - mn) || 1; return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="vertical-align:middle"><polyline fill="none" stroke="${col || (vals[vals.length - 1] >= vals[0] ? RX_C.g : RX_C.r)}" stroke-width="1.6" points="${vals.map((x, i) => `${(i * (w - 2) / (vals.length - 1) + 1).toFixed(1)},${(h - 2 - (x - mn) / rg * (h - 4)).toFixed(1)}`).join(' ')}"/></svg>`; }
 function rxBars(items, o) {
   o = o || {}; const mx = Math.max(...items.map(i => i.v), 1);
-  return items.map(i => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12.5px"><span style="width:${o.lw || 120}px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.l)}</span><div style="flex:1;background:rgba(128,128,128,.18);border-radius:4px;height:14px"><div style="width:${Math.max(2, i.v / mx * 100).toFixed(0)}%;height:14px;border-radius:4px;background:${i.c || RX_C.b}"></div></div><b style="width:40px;text-align:right">${i.t ?? i.v}</b></div>`).join('');
+  return items.map(i => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12.5px"><span style="width:${o.lw || 120}px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.l)}</span><div style="flex:1;background:rgba(128,128,128,.18);border-radius:4px;height:14px"><div style="width:${Math.max(2, i.v / mx * 100).toFixed(0)}%;height:14px;border-radius:4px;background:${i.c || RX_C.b}"></div></div><b style="min-width:64px;text-align:right;white-space:nowrap">${i.t ?? i.v}</b></div>`).join('');
 }
 function rxStack(parts) { const tot = parts.reduce((a, p) => a + p.v, 0) || 1; return `<div style="display:flex;height:16px;border-radius:6px;overflow:hidden;margin:6px 0">${parts.filter(p => p.v).map(p => `<div title="${esc(p.l)} ${p.v}" style="width:${p.v / tot * 100}%;background:${p.c}"></div>`).join('')}</div><div class="rx-muted">${parts.map(p => `<span style="color:${p.c}">■</span> ${esc(p.l)} ${p.v}`).join(' &nbsp; ')}</div>`; }
 function rxHeat(v) { return v == null ? '' : `background:hsla(${Math.max(0, Math.min(120, (v - 1) / 9 * 120)).toFixed(0)},70%,45%,.38);`; }
@@ -11924,7 +12006,7 @@ function gsHtml(s) {
 }
 function gsOpen(s) {
   openSheet(sheetHead('Ground sheet') + `<div class="panelToolbar noPrint" style="margin-bottom:8px"><button type="button" class="btn primary" style="width:auto" data-gs="print">Print / save PDF</button></div><div style="background:#fff;border-radius:10px;padding:10px;overflow:auto" id="gs-preview">${gsHtml(s)}</div>`);
-  document.querySelector('[data-gs="print"]').onclick = () => { const pa = document.getElementById('print-area'); pa.innerHTML = gsHtml(s); const st = document.createElement('style'); st.textContent = '@page{size:A4 portrait;margin:10mm}'; document.head.appendChild(st); window.print(); setTimeout(() => st.remove(), 1500); };
+  document.querySelector('[data-gs="print"]').onclick = () => { const pa = document.getElementById('print-area'); pa.innerHTML = gsHtml(s); const st = document.createElement('style'); st.textContent = '@page{size:A4 portrait;margin:10mm}'; document.head.appendChild(st); pcPrint('Ground sheet', '@page{size:A4 portrait;margin:10mm}'); setTimeout(() => st.remove(), 1500); };
 }
 // ---- assessment compare ----
 function asmCompareOpen(id) {
@@ -11932,7 +12014,7 @@ function asmCompareOpen(id) {
   const mine = cache.assessments.filter(x => x.player_id === a.player_id).sort((x, y) => x.date.localeCompare(y.date)); if (mine.length < 2) { showToast('This player needs at least 2 assessments to compare.', 'error'); return; }
   const idx = mine.findIndex(x => x.id === id), aId = idx > 0 ? mine[idx - 1].id : mine[0].id, bId = idx > 0 ? id : mine[1].id;
   const opts = sel => mine.map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.date)} · ${assessmentAvg(x)}/10</option>`).join('');
-  openSheet(sheetHead('Compare assessments') + `<div class="muted" style="margin-bottom:6px"><b>${esc(nameById(cache.players, a.player_id))}</b></div><div style="display:flex;gap:8px"><label style="flex:1">Earlier<select id="asmc-a">${opts(aId)}</select></label><label style="flex:1">Later<select id="asmc-b">${opts(bId)}</select></label></div><div id="asmc-out" style="margin-top:10px"></div>`);
+  openSheet(sheetHead('Compare assessments') + `<div class="muted" style="margin-bottom:6px"><b>${esc(nameById(cache.players, a.player_id))}</b></div><div style="display:flex;gap:8px"><label style="flex:1;min-width:0">Earlier<select id="asmc-a" style="width:100%;margin-top:4px">${opts(aId)}</select></label><label style="flex:1;min-width:0">Later<select id="asmc-b" style="width:100%;margin-top:4px">${opts(bId)}</select></label></div><div id="asmc-out" style="margin-top:10px"></div>`);
   const draw = () => { document.getElementById('asmc-out').innerHTML = asmCompareHtml(document.getElementById('asmc-a').value, document.getElementById('asmc-b').value); };
   document.getElementById('asmc-a').onchange = draw; document.getElementById('asmc-b').onchange = draw; draw();
 }
@@ -11984,9 +12066,9 @@ async function loadDevelopmentPanel() {
     for (const pr of (progressRows || [])) if (pr.rating != null && !(pr.plan_id in latestProgressByPlan)) latestProgressByPlan[pr.plan_id] = pr.rating;
     renderPagedList(listEl, cache.devPlans, p => {
       const progress = latestProgressByPlan[p.id];
-      const path = `${p.current_rating ?? '-'}${progress != null ? ' → ' + progress : ''} → ${p.target_rating ?? '-'}`;
+      const path = `${p.current_rating ?? '-'}${progress != null ? ' → ' + progress : ''} → ${p.target_rating ?? '-'}`, showPath = !p.metric && (p.current_rating != null || p.target_rating != null || progress != null);
       const gm = p.status === 'active' ? goalMeasure(p) : null;
-      const main = `${esc(nameById(cache.players, p.player_id))} — ${esc(p.goal)} <span style="color:var(--text-dim); font-size:12px;">· ${p.metric ? '' : esc(path)}${p.deadline ? (p.metric ? '' : ' · ') + 'due ' + esc(p.deadline) : ''}${p.achieved_date ? ' · achieved ' + esc(p.achieved_date) : ''}</span>${gm ? `<div style="font-size:12px;color:${gm.color}">${esc(gm.text)}${gm.state === 'reached' ? ` <button type="button" class="link-btn" data-goal-achieve="${p.id}">Mark achieved</button>` : ''}</div>` : ''}`;
+      const main = `${esc(nameById(cache.players, p.player_id))} — ${esc(p.goal)} <span style="color:var(--text-dim); font-size:12px;">· ${showPath ? esc(path) : ''}${p.deadline ? (showPath ? ' · ' : '') + 'due ' + esc(p.deadline) : ''}${p.achieved_date ? ' · achieved ' + esc(p.achieved_date) : ''}</span>${gm ? `<div style="font-size:12px;color:${gm.color}">${esc(gm.text)}${gm.state === 'reached' ? ` <button type="button" class="link-btn" data-goal-achieve="${p.id}">Mark achieved</button>` : ''}</div>` : ''}`;
       return listRow(main, p.status, () => editDevPlan(p),
         async () => { if (!confirmDelete('this development plan')) return; await supabase.from('development_plans').delete().eq('id', p.id); loadDevelopmentPanel(); }
       );
