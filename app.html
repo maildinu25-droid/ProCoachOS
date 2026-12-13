@@ -196,6 +196,7 @@ input[type=range]{accent-color:var(--g);width:100%;height:6px;padding:0;backgrou
 .vzLeg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
 .vzLeg i{display:inline-block;width:14px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
 .vzLeg i.d{border-top-style:dashed}
+.rdrGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}.rdrC.off{display:none!important}.rdrSvg svg{width:100%;max-width:420px;height:auto;display:block;margin:0 auto}.rdrWrap .chipRow button.on,.vzCard .chipRow button.on{background:var(--g);border-color:var(--g);color:#fff}
 .vzBar{position:relative;height:10px;border-radius:6px;background:rgba(128,128,128,.22);overflow:visible;margin:6px 0 2px}
 .vzBar b{position:absolute;left:0;top:0;bottom:0;border-radius:6px;display:block}
 .vzBar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none;opacity:.75}
@@ -4059,6 +4060,7 @@ function playerFormHtml(p,mode){
 <div class="full" id="playerMoreToggleWrap" style="${hasExtra?"display:none":""}"><button type="button" class="btn secondary" onclick="togglePlayerMoreFields()">+ Add more details</button></div>
 <label class="playerExtraField" style="${hasExtra?"":"display:none"}">Squad / Group<input name="group" value="${esc(p.group||"")}"></label>
 <label class="playerExtraField" style="${hasExtra?"":"display:none"}">Role<select name="role" onchange="updatePlayingStyleFields(this.value)">${PLAYER_ROLES.map(r=>`<option ${p.role===r?"selected":""}>${r}</option>`).join("")}</select></label>
+<label class="playerExtraField playingStyleField" id="primarySkillField" style="${(hasExtra&&p.role==="All-rounder")?"":"display:none"}">Primary skill <span class="muted" style="font-weight:400">(shown first on the skills radar)</span><select name="primarySkill"><option value="">Not set (first assessed)</option><option ${p.primarySkill==="Batting"?"selected":""}>Batting</option><option ${p.primarySkill==="Bowling"?"selected":""}>Bowling</option></select></label>
 <label class="playerExtraField playingStyleField playingStyleBatting" id="battingHandField" style="${(hasExtra&&roleNeedsBatting(p.role||"Batter"))?"":"display:none"}">Batting hand<select name="battingHand">${BATTING_HANDS.map(h=>`<option ${p.battingHand===h?"selected":""}>${h}</option>`).join("")}</select></label>
 <label class="playerExtraField playingStyleField playingStyleBowling" id="bowlingArmField" style="${(hasExtra&&roleNeedsBowling(p.role||"Batter"))?"":"display:none"}">Bowling arm<select name="bowlingArm" onchange="refreshSpinOpts(this.value)">${BOWLING_ARMS.map(a=>`<option ${p.bowlingArm===a?"selected":""}>${a}</option>`).join("")}</select></label>
 <label class="playerExtraField playingStyleField playingStyleBowling" id="bowlingTypeField" style="${(hasExtra&&roleNeedsBowling(p.role||"Batter"))?"":"display:none"}">Bowling type<select name="bowlingType" onchange="updateSpinTypeField(this.value)">${BOWLING_TYPES.map(t=>`<option ${p.bowlingType===t?"selected":""}>${t}</option>`).join("")}</select></label>
@@ -4094,6 +4096,7 @@ function togglePlayerMoreFields(){
  if(roleSelect)updatePlayingStyleFields(roleSelect.value);
 }
 function updatePlayingStyleFields(role){
+ let psf=document.getElementById("primarySkillField");if(psf)psf.style.display=role==="All-rounder"?"":"none";
  let battingField=document.getElementById("battingHandField");
  let bowlingFields=[document.getElementById("bowlingArmField"),document.getElementById("bowlingTypeField")];
  if(battingField)battingField.style.display=roleNeedsBatting(role)?"":"none";
@@ -4158,6 +4161,8 @@ function savePlayer(e){
  e.preventDefault();
  if(!requireWriteAccess())return;
  let p=Object.fromEntries(new FormData(e.target));
+ if(p.role!=="All-rounder"||!p.primarySkill)delete p.primarySkill;
+ if(editingPlayerId&&window._rdrSel)delete window._rdrSel[editingPlayerId];
  if(editingPlayerId){
   let idx=db.players.findIndex(x=>x.id===editingPlayerId);
   if(idx>-1){
@@ -4501,7 +4506,7 @@ function playerViewBody(p,forPrint){
  let H={head:`<div class="pHead"><div class="avatar">${esc(initials(p.name))}</div><div><h3>${esc(p.role||"Player")}</h3><div class="muted">${esc(playingStyleLabel(p)||"")}</div><div class="muted">${p.team?`<span style="cursor:pointer;border-bottom:1px dotted var(--muted)" data-t="${esc(p.team)}" onclick="teamOverview(this.dataset.t)">${esc(p.team)}</span>`:"No team"}${p.group?" · "+esc(p.group):""}${p.age?" · Age "+esc(p.age):""}</div></div></div>
  <div class="pStats"><div><b>${sessions.length}</b><span>Sessions</span></div><div><b>${assessments.length}</b><span>Assessments</span></div><div><b>${matches.length}</b><span>Matches</span></div></div>`};
  let hd=H.head;
- let standing=`${playerStandingHtml(p,assessments,sessions,matches)}`,journey=`${playerJourneyHtml(p,forPrint)}`,focus=`${p.focus?`<h2 class="section">Current goal</h2><div class="card">${esc(p.focus)}</div>`:""}`,goals=`${playerGoalsHtml(p)}`,visuals=`${playerVisualsHtml(p,assessments,sessions,matches)}`,progress=`${forPrint?playerProgressPrintHtml(playerAssessments(p)):playerProgressChartHtml(p)}`,fitness=`${fitnessTestsHtml(p,forPrint)}`,stage=`${forPrint?"":playerStageHtml(p)}`,camps=`${playerCampsHtml(p,forPrint)}`,tourn=`${playerTournamentsHtml(p)}`,vm=`${forPrint?vmPairsHtml(p):`<div id="vmSec" data-p="${esc(p.name)}"></div>`}`;
+ let standing=`${playerStandingHtml(p,assessments,sessions,matches)}`,journey=`${playerJourneyHtml(p,forPrint)}`,focus=`${p.focus?`<h2 class="section">Current goal</h2><div class="card">${esc(p.focus)}</div>`:""}`,goals=`${playerGoalsHtml(p)}`,visuals=`${playerVisualsHtml(p,assessments,sessions,matches,forPrint?"print":"screen")}`,progress=`${forPrint?playerProgressPrintHtml(playerAssessments(p)):playerProgressChartHtml(p)}`,fitness=`${fitnessTestsHtml(p,forPrint)}`,stage=`${forPrint?"":playerStageHtml(p)}`,camps=`${playerCampsHtml(p,forPrint)}`,tourn=`${playerTournamentsHtml(p)}`,vm=`${forPrint?vmPairsHtml(p):`<div id="vmSec" data-p="${esc(p.name)}"></div>`}`;
  let strg=`${p.strengths?`<h2 class="section">Strengths</h2><div class="card">${esc(p.strengths)}</div>`:""}`,areas=`${p.areas?`<h2 class="section">Development areas</h2><div class="card">${esc(p.areas)}</div>`:""}`,notes=`${p.notes?`<h2 class="section">Coach notes</h2><div class="card">${String(p.notes).split("\n").map((ln,i)=>ln.trim()?`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;${i?"margin-top:6px":""}"><span style="min-width:0;white-space:pre-wrap">${esc(ln)}</span>${forPrint?"":`<button type="button" class="btn secondary noPrint" style="padding:2px 9px;flex:none" aria-label="Remove this note line" onclick="playerNoteDel('${p.id}',${i})">Remove</button>`}</div>`:"").join("")}</div>`:""}`,tech=`${techViewHtml(p,forPrint)}`,latestH=`${latest?`<h2 class="section">Latest assessment</h2><div class="card"><b>${assessmentAvg(latest)==="—"?"Technique only":"Overall "+assessmentAvg(latest)+"/10"}</b><br>${assessmentDisciplines(latest).map(d=>`<span class="tag">${d}${disciplineAvg(latest,d)==="—"?"":" "+disciplineAvg(latest,d)+"/10"}</span>`).join("")}</div>${forPrint?assessmentDetailHTML(latest):`<details class="mg" style="margin-top:8px"><summary><span>Skill-by-skill detail</span><i>${assessmentDisciplines(latest).length} area${assessmentDisciplines(latest).length===1?"":"s"}</i></summary>${assessmentDetailHTML(latest)}</details>`}`:""}`,hist=`<h2 class="section">Assessment history (${assessments.length})</h2>${assessments.length?`<div class="card">${assessments.map(a=>`<div class="item"><div><b>${esc(fmtDate(a.date))}</b>${assessmentFormatTagsHtml(a)}<div class="muted">${assessmentAvg(a)==="—"?"Technique only":"Overall "+assessmentAvg(a)+"/10"}</div>${a.mediaLinks&&a.mediaLinks.length?`<div style="margin-top:6px">${a.mediaLinks.map((link,i)=>`<a href="${esc(link)}" target="_blank" rel="noopener" class="tag" style="cursor:pointer">${icon("video",14)} Link ${i+1}</a>`).join("")}</div>`:""}</div></div>`).join("")}</div>`:empty("No assessments yet.")}`,sessH=`<h2 class="section">Session attendance (${sessions.length})</h2>${sessions.length?(forPrint?`<div class="card">${sessions.map(s=>`<div class="item"><div><b>${esc(sessionLabel(s))}${sessionFocusText(s)?" · "+esc(sessionFocusText(s)):""}</b><div class="muted">${esc(fmtDate(s.date))}${(s.campId&&campById(s.campId))?" · "+icon("layers",13)+" "+esc(campById(s.campId).name):""}</div></div>${forPrint?"":`<button class="btn secondary" onclick="closeM();printSessionPlan('${s.id}')">View</button>`}</div>`).join("")}</div>`:`<details class="mg card" style="padding:6px 12px"><summary><span>Sessions attended</span><i>${sessions.length}</i></summary>${monthGroupsHtml("psess"+p.id,sessions,s=>s.date,s=>`<div class="item"><div><b>${esc(sessionLabel(s))}${sessionFocusText(s)?" · "+esc(sessionFocusText(s)):""}</b><div class="muted">${esc(fmtDate(s.date))}${(s.campId&&campById(s.campId))?" · "+icon("layers",13)+" "+esc(campById(s.campId).name):""}</div></div>${forPrint?"":`<button class="btn secondary" onclick="closeM();printSessionPlan('${s.id}')">View</button>`}</div>`,"list",false)}</details>`):empty("No recorded attendance yet.")}`,pat=`${matchPatternsHtml(p)}`,matchH=`<h2 class="section">Match history (${matches.length})</h2>${matches.length?(forPrint?`<div class="card">${matches.map(m=>{let bats=matchRowsFor(m,"battingReview",p.name),bowls=matchRowsFor(m,"bowlingReview",p.name);return `<div class="item"><div><b>vs ${esc(m.opp||"Opposition")}</b><div class="muted">${esc(matchDateStr(m))}${bats.length?" · "+bats.map(b=>esc(b.runs||0)+(isOutText(b.dismissal)?"":"*")+"("+esc(b.balls||0)+")").join(" & "):""}${bowls.length?" · "+bowls.map(w=>esc(w.wickets||0)+"/"+esc(w.runs||0)).join(" & "):""}</div></div><button class="btn secondary" onclick="closeM();matchReportView('${m.id}')">Report</button></div>`}).join("")}</div>`:`<div class="card" style="padding:6px 12px">${monthGroupsHtml("pmatch"+p.id,matches,m=>m.date,m=>{let bats=matchRowsFor(m,"battingReview",p.name),bowls=matchRowsFor(m,"bowlingReview",p.name);return `<div class="item"><div><b>vs ${esc(m.opp||"Opposition")}</b><div class="muted">${esc(matchDateStr(m))}${bats.length?" · "+bats.map(b=>esc(b.runs||0)+(isOutText(b.dismissal)?"":"*")+"("+esc(b.balls||0)+")").join(" & "):""}${bowls.length?" · "+bowls.map(w=>esc(w.wickets||0)+"/"+esc(w.runs||0)).join(" & "):""}</div></div><button class="btn secondary" onclick="closeM();matchReportView('${m.id}')">Report</button></div>`},"list",false)}</div>`):empty("No match entries yet.")}`;
  if(forPrint)return hd+standing+journey+focus+goals+visuals+progress+fitness+camps+tourn+vm+strg+areas+notes+tech+latestH+hist+sessH+pat+matchH;
  let T=window._pTab||"ov",tabs=[["ov","Overview"],["sk","Skills"],["mt","Matches"],["cp","Camps"],["se","Sessions"]];
@@ -10577,7 +10582,7 @@ function buildPlayerReport(){
  </div>
  <div class="grid g2" style="margin-top:15px"><div class="card"><b>Squad</b><div>${esc(p.group||"—")}</div></div><div class="card"><b>Current goal</b><div>${esc(p.focus||"—")}</div></div></div>
  ${goalProgressHtml}
- ${playerVisualsHtml(p,aa,[],matches)}
+ ${playerVisualsHtml(p,aa,[],matches,"print")}
  <h2>Profile</h2><div class="card"><b>Strengths</b><p>${esc(p.strengths||((playerReviewTags(p)||{g:[]}).g.join(", "))||"—")}</p><b>Development areas</b><p>${esc(p.areas||((playerReviewTags(p)||{w:[]}).w.join(", "))||"—")}</p></div>
  ${_plFocus}${playerGoalsReportHtml(p)}${playerWhatWorkedHtml(p)}${dismissalPatternHtml(_S.bat,"")}${_plSkill}${playerJourneyHtml(p,true)}
  ${Object.entries(disciplineTrend).some(([,t])=>t.count>=2)?`<h2>Development Trend</h2><div class="card">${Object.entries(disciplineTrend).filter(([,t])=>t.count>=2).map(([d,t])=>{let diff=(t.last-t.first).toFixed(1);let sign=t.last>=t.first?"+":"";let color=t.last>=t.first?"var(--g)":"var(--red)";return `<div style="margin-bottom:6px"><b>${esc(d)}:</b> ${t.first.toFixed(1)} → ${t.last.toFixed(1)} <span style="color:${color};font-weight:700">(${sign}${diff})</span></div>`}).join("")}</div>`:""}
@@ -13509,18 +13514,84 @@ function vzSkillRows(a,d){let sk=allSkillsFor(d),r=(a&&a.ratings&&a.ratings[d])|
 function vzLatestSkill(assessments,d){/* latest rating per skill for discipline d */
  let sk=allSkillsFor(d),out=sk.map(n=>({n,v:0}));
  assessments.forEach(a=>{if(!assessmentDisciplines(a).includes(d))return;let r=a.ratings&&a.ratings[d];if(!Array.isArray(r))return;sk.forEach((n,i)=>{let v=Number(r[i]);if(v>0)out[i].v=v})});return out}
+/* ===== v217: skills radar picker (primary skill, per-discipline radars, print toggles) ===== */
+function primaryDisc(p){
+ if(p.role==="All-rounder")return (p.primarySkill==="Batting"||p.primarySkill==="Bowling")?p.primarySkill:null;
+ return ({"Batter":"Batting","Wicketkeeper-Batter":"Batting","Bowler":"Bowling","Wicketkeeper":"Wicketkeeping"})[p.role]||null}
+function radarModel(p,assessments){
+ let order=["Batting","Bowling","Wicketkeeping","Fielding"],pd=primaryDisc(p);
+ if(pd)order=[pd].concat(order.filter(x=>x!==pd));
+ let ds=[];
+ order.forEach(d=>{
+  let ads=assessments.filter(a=>assessmentDisciplines(a).includes(d)&&a.ratings&&Array.isArray(a.ratings[d])&&a.ratings[d].some(v=>Number(v)>0));
+  let ovA=null;for(let i=assessments.length-1;i>=0;i--){let a=assessments[i];if(assessmentDisciplines(a).includes(d)&&disciplineAvg(a,d)!=="—"&&Number(disciplineAvg(a,d))>0){ovA=a;break}}
+  if(!ads.length&&!ovA)return;
+  let m={d,rows:[],B:null,date:null,oldDate:null,ovAvg:ovA?Number(disciplineAvg(ovA,d)):null,ovB:null};
+  if(ads.length){
+   m.date=ads[ads.length-1].date;
+   let cut=new Date(new Date(m.date).getTime()-60*86400000).toISOString().slice(0,10),oldSet=ads.filter(a=>a.date<=cut);
+   m.rows=vzLatestSkill(ads,d).filter(x=>x.v>0);
+   if(oldSet.length){let o=vzLatestSkill(oldSet,d);m.B=m.rows.map(r=>(o.find(y=>y.n===r.n)||{v:0}).v);m.oldDate=oldSet[oldSet.length-1].date;let nz=m.B.filter(v=>v>0);m.ovB=nz.length?nz.reduce((x,y)=>x+y,0)/nz.length:null}
+  }
+  ds.push(m)});
+ return ds}
+function radarBars(rows){return rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px"><span style="flex:0 0 42%;min-width:0">${esc(r.n)}</span><span style="flex:1;height:8px;border-radius:5px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(Math.max(0,Math.min(10,r.v))*10)}%;background:var(--g)"></i></span><b style="width:26px;text-align:right">${Number(r.v).toFixed(1)}</b></div>`).join("")}
+function radarDiscInner(m,mode,size){
+ let rows=m.rows,legend=`<div class="vzLeg"><span><i style="border-color:var(--g)"></i>${esc(fmtDate(m.date))}</span>${m.B?`<span><i class="d" style="border-color:#8a95ab"></i>${esc(fmtDate(m.oldDate))}</span>`:""}</div>`;
+ if(!rows.length)return vzNote("No individual skills rated yet for "+m.d+".");
+ let chart=rows.length>=3?vzRadar(rows.map(r=>r.n),rows.map(r=>r.v),m.B,size):radarBars(rows);
+ let rr=rows.map((r,i)=>({n:r.n,v:r.v,dv:m.B&&m.B[i]?r.v-m.B[i]:null})),best=rr.slice().sort((a,b)=>b.v-a.v)[0],low=rr.slice().sort((a,b)=>a.v-b.v)[0],gain=rr.filter(r=>r.dv!=null).sort((a,b)=>b.dv-a.dv)[0];
+ return `<div class="rdrSvg">${chart}</div>${legend}<div class="muted" style="font-size:12px;margin-top:4px">Strongest: <b>${esc(best.n)}</b> ${best.v.toFixed(1)}${low.n!==best.n&&mode!=="parent"?` · Needs work: <b>${esc(low.n)}</b> ${low.v.toFixed(1)}`:""}${gain&&gain.dv>0.04?` · Biggest gain: <b>${esc(gain.n)}</b> +${gain.dv.toFixed(1)}`:""}</div>${m.B?"":`<div class="vzNote">Comparison line appears once there is an assessment at least 2 months older.</div>`}`}
+function radarOverallInner(ds,size){
+ let list=ds.filter(m=>m.ovAvg>0);
+ if(!list.length)return vzNote("No discipline averages yet.");
+ let A=list.map(m=>m.ovAvg),B=list.some(m=>m.ovB)?list.map(m=>m.ovB||0):null;
+ let chart=list.length>=3?vzRadar(list.map(m=>m.d),A,B,size):radarBars(list.map(m=>({n:m.d,v:m.ovAvg})));
+ return `<div class="rdrSvg">${chart}</div>${B&&list.length>=3?`<div class="vzLeg"><span><i style="border-color:var(--g)"></i>Latest</span><span><i class="d" style="border-color:#8a95ab"></i>2+ months earlier</span></div>`:""}<div class="muted" style="font-size:12px;margin-top:4px">Average rating per discipline, using the latest assessment of each.</div>`}
+function radarOptions(ds){
+ let o=ds.filter(m=>m.rows.length).map(m=>({k:m.d,l:m.d}));
+ if(ds.filter(m=>m.ovAvg>0).length>=2)o.push({k:"overall",l:"Overall"});
+ if(ds.filter(m=>m.rows.length).length>=2)o.push({k:"all",l:"All skills"});
+ return o}
+function radarDefault(p,ds,opts){
+ let ks=opts.map(x=>x.k),pd=primaryDisc(p);
+ if(p.role==="All-rounder"&&pd&&ks.includes(pd))return pd;
+ if(ds.filter(m=>m.ovAvg>0).length>=3&&ks.includes("overall"))return "overall";
+ return ks.find(k=>k!=="overall"&&k!=="all")||ks[0]}
+function radarBodyHtml(ds,key,mode){
+ if(key==="overall")return `<div class="vzT">Skills by discipline · /10</div>`+radarOverallInner(ds,260);
+ if(key==="all")return ds.filter(m=>m.rows.length).map(m=>`<div class="vzT" style="margin-top:10px">${esc(m.d)} skills · /10</div>`+radarDiscInner(m,mode,260)).join("");
+ let m=ds.find(x=>x.d===key);return m?`<div class="vzT">${esc(m.d)} skills · /10</div>`+radarDiscInner(m,mode,260):""}
+function radarPick(pid,key){
+ let p=db.players.find(x=>x.id===pid);if(!p)return;
+ window._rdrSel=window._rdrSel||{};window._rdrSel[pid]=key;
+ let box=document.getElementById("rdr-"+pid);if(!box)return;
+ box.querySelector(".rdrBody").innerHTML=radarBodyHtml(radarModel(p,playerAssessments(p)),key,"screen");
+ box.querySelectorAll(".chipRow button").forEach(b=>{let on=b.dataset.k===key;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false")})}
+function radarTog(btn){
+ let on=!btn.classList.contains("on");btn.classList.toggle("on",on);btn.setAttribute("aria-pressed",on?"true":"false");
+ let w=btn.closest(".rdrWrap"),c=w&&[...w.querySelectorAll(".rdrC")].find(x=>x.dataset.k===btn.dataset.k);if(c)c.classList.toggle("off",!on)}
+function playerRadarHtml(p,assessments,mode){
+ let ds=radarModel(p,assessments),opts=radarOptions(ds);
+ if(!ds.length)return "";
+ if(!opts.length)return "";
+ let chip=(k,l,on,fn)=>`<button type="button" data-k="${esc(k)}" class="${on?"on":""}" aria-pressed="${on?"true":"false"}" onclick="${fn}">${esc(l)}</button>`;
+ if(mode==="screen"){
+  window._rdrSel=window._rdrSel||{};let sel=window._rdrSel[p.id];if(!opts.some(x=>x.k===sel))sel=radarDefault(p,ds,opts);
+  let chips=opts.length>1?`<div class="chipRow noPrint" role="group" aria-label="Skills radar view">${opts.map(o=>chip(o.k,o.l,o.k===sel,`radarPick('${p.id}','${o.k}')`)).join("")}</div>`:"";
+  return `<div class="vzCard" id="rdr-${esc(p.id)}">${chips}<div class="rdrBody">${radarBodyHtml(ds,sel,mode)}</div></div>`}
+ /* printed / report views: every assessed discipline side by side, with tick buttons to leave one out of the printout */
+ let cards=opts.filter(o=>o.k!=="all"),hasDisc=cards.some(o=>o.k!=="overall");
+ let on=o=>o.k==="overall"?!hasDisc:true;
+ let ctl=cards.length>1?`<div class="chipRow noPrint" role="group" aria-label="Choose which skills radars to print"><span class="muted" style="align-self:center;font-size:12px;flex:0 0 auto">On the printout:</span>${cards.map(o=>chip(o.k,o.l,on(o),"radarTog(this)")).join("")}</div>`:"";
+ let body=cards.map(o=>{let inner=o.k==="overall"?`<div class="vzT">Skills by discipline · /10</div>`+radarOverallInner(ds,230):`<div class="vzT">${esc(o.l)} skills · /10</div>`+radarDiscInner(ds.find(m=>m.d===o.k),mode,230);return `<div class="vzCard rdrC${on(o)?"":" off"}" data-k="${esc(o.k)}">${inner}</div>`}).join("");
+ return `<div class="rdrWrap">${ctl}<div class="rdrGrid">${body}</div></div>`}
 function playerVisualsHtml(p,assessments,sessions,matches,mode){
  let out=[];
  /* radar */
  let asd=assessments.filter(a=>assessmentAvg(a)!=="—");
  if(asd.length){
-  let latest=asd[asd.length-1],cut=new Date(new Date(latest.date).getTime()-60*86400000).toISOString().slice(0,10),old=asd.slice(0,-1).filter(a=>a.date<=cut).slice(-1)[0];
-  let ds=assessmentDisciplines(latest).filter(d=>disciplineAvg(latest,d)!=="—"&&Number(disciplineAvg(latest,d))>0),axes,A,B=null,ttl;
-  if(ds.length>=3){axes=ds;A=ds.map(d=>Number(disciplineAvg(latest,d)));if(old)B=ds.map(d=>{let v=Number(disciplineAvg(old,d));return v>0?v:0});ttl="Skills by discipline"}
-  else if(ds.length){let d=ds[0],r=vzSkillRows(latest,d).filter(x=>x.v>0);if(r.length>=3){axes=r.map(x=>x.n);A=r.map(x=>x.v);if(old){let o=vzSkillRows(old,d);B=r.map(x=>(o.find(y=>y.n===x.n)||{v:0}).v)}ttl=d+" skills"}}
-  if(axes&&A){
-   let rows=axes.map((n,i)=>({n,v:A[i],dv:B&&B[i]?A[i]-B[i]:null})),best=rows.slice().sort((a,b)=>b.v-a.v)[0],low=rows.slice().sort((a,b)=>a.v-b.v)[0],gain=rows.filter(r=>r.dv!=null).sort((a,b)=>b.dv-a.dv)[0];
-   out.push(`<div class="vzCard"><div class="vzT">${esc(ttl)} · /10</div>${vzRadar(axes,A,B)}<div class="vzLeg"><span><i style="border-color:var(--g)"></i>${esc(fmtDate(latest.date))}</span>${B?`<span><i class="d" style="border-color:#8a95ab"></i>${esc(fmtDate(old.date))}</span>`:""}</div><div class="muted" style="font-size:12px;margin-top:4px">Strongest: <b>${esc(best.n)}</b> ${best.v.toFixed(1)}${low.n!==best.n&&mode!=="parent"?` · Needs work: <b>${esc(low.n)}</b> ${low.v.toFixed(1)}`:""}${gain&&gain.dv>0.04?` · Biggest gain: <b>${esc(gain.n)}</b> +${gain.dv.toFixed(1)}`:""}</div>${B?"":`<div class="vzNote">Comparison line appears once there is an assessment at least 2 months older.</div>`}</div>`)}
+  let rdr=playerRadarHtml(p,assessments,mode);if(rdr)out.push(rdr);
   /* trend */
   let pts=asd.map(a=>({d:a.date,v:Number(assessmentAvg(a))})).filter(x=>Number.isFinite(x.v));
   if(pts.length>=3)out.push(`<div class="vzCard"><div class="vzT">Overall assessment trend · /10</div>${vzLine(pts)}</div>`);
