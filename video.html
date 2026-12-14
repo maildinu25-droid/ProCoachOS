@@ -236,7 +236,13 @@ function urlOf(key,x){if(!x)return"";if(typeof x==="string")return x;if(!URLS[ke
 function thumbSrc(m){return urlOf(m.id+"t",m.thumb||m.composite||m.base)}
 
 /* ---------- views ---------- */
-function setView(v){S.view=v;render()}
+function setView(v){S.view=v;if(v==="home"||v==="studio"||v==="comparePick"||v==="clip")S.entry="";render()}
+// Back to the ProCoach OS tab this studio was opened from (its player profile stays as you left it); if that tab isn't reachable, go back in history, else open the app.
+function leaveToApp(){
+  try{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();setTimeout(leaveFallback,350);return}}catch(e){}
+  leaveFallback();
+}
+function leaveFallback(){if(/app\.html/.test(document.referrer||"")&&history.length>1){history.back();return}location.href="app.html"}
 function render(){
   stopLoop();cancelAnimationFrame(C.raf);
   if(S.view!=="studio")document.body.classList.remove("tcOpen");
@@ -250,7 +256,7 @@ function render(){
   if(S.view==="compare"&&C.a&&C.b)return renderCompare(app);
   S.view="home";renderHome(app);
 }
-function hdr(title,back,right){return '<header>'+(back?'<button class="btn sm" onclick="'+back+'">← Back</button>':'<a class="btn sm" href="app.html" style="text-decoration:none">← App</a>')+'<h1>'+esc(title)+'</h1>'+(right||'')+'</header>'}
+function hdr(title,back,right){return '<header>'+(back?'<button class="btn sm" onclick="'+back+'">← Back</button>':'<button class="btn sm" onclick="leaveToApp()">← App</button>')+'<h1>'+esc(title)+'</h1>'+(right||'')+'</header>'}
 function refresh(){return dbAll().then(function(m){S.moments=m.sort(function(a,b){return String(b.created).localeCompare(String(a.created))})})}
 
 function renderHome(app){
@@ -553,7 +559,7 @@ function openMoment(id){S.cur=S.moments.find(function(m){return m.id===id});if(S
 function renderViewer(app){
   var m=S.cur;if(!m){setView("home");return}
   composite(m.base,m.shapes||[],.85).then(function(b){var i=document.getElementById("vImg");if(i)i.src=urlOf(m.id+"v"+(m.edited||""),b)});
-  app.innerHTML=hdr(m.player,"setView('"+(S.fromReview&&S.rev?"clip":"home")+"')")+'<main>'+
+  app.innerHTML=hdr(m.player,S.entry==="moment"?"leaveToApp()":"setView('"+(S.fromReview&&S.rev?"clip":"home")+"')")+'<main>'+
    '<div class="edWrap"><img id="vImg" data-m="'+m.id+'" onerror="imgFail(this)" src="'+thumbSrc(m)+'" style="width:100%;display:block;min-height:120px" alt=""></div>'+
    '<div class="card" style="margin-top:12px"><div class="muted small">'+fmtDate(m.date)+' · '+esc(m.clipName||"")+' · '+fmtT(m.timeSec)+' · frame '+Math.round(m.timeSec*(m.fps||30))+' · '+fmtB(momBytes(m))+'</div>'+
    (m.phase||(m.tags&&m.tags.length)?'<div class="chips" style="margin-top:8px">'+(m.phase?'<span class="chip on">'+esc(m.phase)+'</span>':'')+(m.tags||[]).map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join("")+'</div>':'')+
@@ -906,7 +912,7 @@ function tcSave(){
   Promise.all([loadRoster(),refresh()]).then(function(r){S.roster=r[0];
     var ht=location.hash.match(/tc=([^&]+)/);if(ht){var tp=decodeURIComponent(ht[1]).split("|");if(tp.length>=3){S.player=tp[0];S.tcPending={d:tp[1],cn:tp.slice(2).join("|")}}}
     var hp=location.hash.match(/p=([^&]+)/);if(hp)S.player=decodeURIComponent(hp[1]);
-    var hm=location.hash.match(/m=([^&]+)/);if(hm){var mm=S.moments.find(function(x){return x.id===decodeURIComponent(hm[1])});if(mm){S.cur=mm;S.view="viewer"}}
+    var hm=location.hash.match(/m=([^&]+)/);if(hm){var mm=S.moments.find(function(x){return x.id===decodeURIComponent(hm[1])});if(mm){S.cur=mm;S.view="viewer";S.entry="moment"}}
     render()}).catch(function(){render()});
 })();
 </script>
