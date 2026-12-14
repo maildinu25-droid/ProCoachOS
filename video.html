@@ -242,7 +242,7 @@ function leaveToApp(){
   try{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();setTimeout(leaveFallback,350);return}}catch(e){}
   leaveFallback();
 }
-function leaveFallback(){if(/app\.html/.test(document.referrer||"")&&history.length>1){history.back();return}location.href="app.html"}
+function leaveFallback(){if(/app\.html/.test(document.referrer||"")&&history.length>1){history.back();return}try{localStorage.setItem("coachbook_return_go","1")}catch(e){}location.href="app.html"}
 function render(){
   stopLoop();cancelAnimationFrame(C.raf);
   if(S.view!=="studio")document.body.classList.remove("tcOpen");

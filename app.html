@@ -1978,6 +1978,7 @@ function initApp(){
    // which would otherwise silently drop back to the Dashboard every time.
    let lastPage=null;try{lastPage=sessionStorage.getItem("lastActivePage")}catch(e){}
    if(lastPage && lastPage!=="dashboard" && pages.some(p=>p[0]===lastPage)){go(lastPage,null,true)}
+   try{returnRestore()}catch(e){}
   }
  });
 }
@@ -5195,6 +5196,14 @@ function techInboxDismiss(){
 }
 function techInboxDone(){
  let used=window._techUsed;if(used&&used.size){try{localStorage.setItem("coachbook_techchecks",JSON.stringify(techChecksAll().filter(x=>!used.has(x.id))))}catch(e){}}window._techUsed=new Set();
+}
+// Remembers where you were (page, open player profile) before a tool opens, so coming back puts you there instead of on the Dashboard.
+function returnMark(){try{let pg=document.querySelector(".page.active"),vs=document.getElementById("vmSec"),open=modalEl.classList.contains("open");localStorage.setItem("coachbook_return",JSON.stringify({t:Date.now(),page:pg&&pg.id||"",player:(open&&vs&&vs.dataset.p)||"",tab:window._pTab||"ov"}))}catch(e){}}
+function returnRestore(){
+ let r=null,flag=null;try{r=JSON.parse(localStorage.getItem("coachbook_return"));flag=localStorage.getItem("coachbook_return_go");localStorage.removeItem("coachbook_return");localStorage.removeItem("coachbook_return_go")}catch(e){}
+ if(!r||!r.t)return;let age=Date.now()-r.t;if(!((flag&&age<6*36e5)||age<15*6e4))return;
+ if(r.page&&r.page!=="dashboard"&&pages.some(p=>p[0]===r.page))go(r.page,null,true);
+ let p=r.player&&db.players.find(x=>x.name===r.player&&!x.deletedAt);if(p){window._pLast=p.id;window._pTab=r.tab||"ov";playerView(p.id)}
 }
 function techReviewClip(){
  let pl=document.querySelector('select[name="player"]')?.value;if(!pl){alert("Choose a player first.");return}
@@ -10849,7 +10858,7 @@ function calNextMonth(){calMonth++;if(calMonth>11){calMonth=0;calYear++}calendar
 function calToday(){let t=new Date();calYear=t.getFullYear();calMonth=t.getMonth();calendar()}
 function openAnalysisTool(url){
  if(!requirePremium("Analysis Tools"))return;
- if(/^video\.html/.test(url))techSnapshot();
+ if(/^video\.html/.test(url)){techSnapshot();returnMark()}
  window.open(url,"_blank");
 }
 function analysisTools(){
