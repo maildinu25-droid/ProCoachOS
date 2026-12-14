@@ -1800,10 +1800,13 @@ async function vmComposite(m,maxW){
  let x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);vmDrawShapes(x,c.width,c.height,m.shapes||[]);return c.toDataURL("image/jpeg",.82);
 }
 function vmStudio(el){if(typeof openAnalysisTool!=="function")return;let h=el.dataset.m?"#m="+el.dataset.m:"#p="+encodeURIComponent(el.dataset.p||"");openAnalysisTool("video.html"+h)}
+function vmGroupKey(m){if(m.pair)return"Before & after";let t=(m.tags&&m.tags[0])?m.tags[0].split(" / ").pop():"";return t||m.techComp||m.phase||"Other"}
 async function vmFillSection(){
  let el=document.getElementById("vmSec");if(!el)return;let name=el.dataset.p;
  let list=(await vmAll()).filter(m=>m.player===name).sort(vmByNew);
- el.innerHTML=`<h2 class="section">Video &amp; Frames${list.length?` (${list.length})`:""}</h2>`+(list.length?`<div class="vmGrid">${list.map(m=>`<div class="vmCell" data-m="${m.id}" onclick="vmStudio(this)"><img src="${vmSrc(m.thumb||m.base)}" alt=""><span>${esc(fmtDate(m.date))}${m.report?" ★":""}${(m.tags&&m.tags[0])?" · "+esc(m.tags[0].split(" / ").pop()):""}</span></div>`).join("")}</div>`:`<div class="card muted">No saved video frames yet.</div>`)+`<button class="btn secondary" style="margin-top:8px" data-p="${esc(name)}" onclick="vmStudio(this)">Review a video for ${esc(name)}</button>`;
+ let groups={};list.forEach(m=>{let k=vmGroupKey(m);(groups[k]=groups[k]||[]).push(m)});
+ let cell=m=>`<div class="vmCell" data-m="${m.id}" onclick="vmStudio(this)"><img src="${vmSrc(m.thumb||m.base)}" alt=""><span>${esc(fmtDate(m.date))}${m.report?" ★":""}</span></div>`;
+ el.innerHTML=`<h2 class="section">Video &amp; Frames${list.length?` (${list.length})`:""}</h2>`+(list.length?Object.keys(groups).map(k=>`<div class="muted" style="font-weight:700;margin:10px 0 4px">${esc(k)} · ${groups[k].length}</div><div class="vmGrid">${groups[k].map(cell).join("")}</div>`).join(""):`<div class="card muted">No saved video frames yet.</div>`)+`<button class="btn secondary" style="margin-top:8px" data-p="${esc(name)}" onclick="vmStudio(this)">Review a video for ${esc(name)}</button>`;
 }
 async function vmPrep(p){
  VMPAIRS[p.id]="";
@@ -1815,7 +1818,9 @@ async function vmPrep(p){
   let imgs=await Promise.all(fr.map(m=>vmComposite(m,520)));
   seqOut.push(`<div class="card" style="break-inside:avoid"><b>${esc(fr[0].clipName||"Technique review")}</b> <span class="muted">· ${esc(fmtDate(fr[0].date))}</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${fr.map((m,i)=>`<figure style="margin:0;break-inside:avoid"><img src="${imgs[i]}" style="width:100%;border-radius:8px" alt=""><figcaption class="muted"><b>${i+1}${m.phase?". "+esc(m.phase):""}</b>${m.comment?" — "+esc(m.comment):""}</figcaption></figure>`).join("")}</div></div>`);
  }
- let list=all.filter(m=>m.report&&!m.seq).sort(vmByOld);
+ let list=all.filter(m=>m.report&&!m.seq&&!m.pair).sort(vmByOld);
+ let prOut=[];
+ for(let m of all.filter(m=>m.report&&m.pair).sort(vmByOld).slice(0,3)){let im=await vmComposite(m,1000);prOut.push(`<div class="card" style="break-inside:avoid"><b>Before &amp; after</b> <span class="muted">· ${esc(fmtDate(m.date))}</span><img src="${im}" style="width:100%;border-radius:8px;margin-top:8px" alt="">${m.comment?`<p style="margin:8px 0 0">${esc(m.comment)}</p>`:""}</div>`)}
  let out=[];
  if(list.length>=2){
   let groups={};list.forEach(m=>{let k=(m.tags&&m.tags[0])?m.tags[0].split(" / ").pop():"Technique";(groups[k]=groups[k]||[]).push(m)});
@@ -1826,7 +1831,7 @@ async function vmPrep(p){
    out.push(`<div class="card" style="break-inside:avoid"><b>${esc(k)}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><figure style="margin:0"><img src="${ia}" style="width:100%;border-radius:8px" alt=""><figcaption class="muted">Before · ${esc(fmtDate(a.date))}</figcaption></figure><figure style="margin:0"><img src="${ib}" style="width:100%;border-radius:8px" alt=""><figcaption class="muted">Now · ${esc(fmtDate(b.date))}</figcaption></figure></div>${b.comment?`<p style="margin:8px 0 0">${esc(b.comment)}</p>`:""}</div>`);
   }
  }
- VMPAIRS[p.id]=(seqOut.length?`<h2>Technique review — phase by phase</h2>${seqOut.join("")}`:"")+(out.length?`<h2>Technique — before &amp; after</h2>${out.join("")}`:"");
+ VMPAIRS[p.id]=(seqOut.length?`<h2>Technique review — phase by phase</h2>${seqOut.join("")}`:"")+(out.length?`<h2>Technique — before &amp; after</h2>${out.join("")}`:"")+(prOut.length?`<h2>Before &amp; after</h2>${prOut.join("")}`:"");
 }
 const vmPairsHtml=p=>VMPAIRS[p.id]||"";
 const _vmPPR=playerProfileReport,_vmPSR=parentSummaryReport;
@@ -4949,7 +4954,7 @@ function assessmentFormHtml(a,mode){
  <div id="assessmentSkills">${empty("Select at least one skill area.")}</div>
  </div>
  </div>
- <div id="tabTech" style="display:none"><div id="assessmentTech"></div></div>
+ <div id="tabTech" style="display:none"><div class="row" style="margin:8px 0"><button type="button" class="btn secondary sm" onclick="techReviewClip()">${icon("video",14)} Review a clip for this player</button></div><div id="techInbox"></div><div id="assessmentTech"></div></div>
  <h3 style="margin:18px 0 4px">Overall</h3>
  <label>Key development priority<textarea name="priority">${esc(a.priority||"")}</textarea></label>
  <label>Coach comments<textarea name="comments">${esc(a.comments||"")}</textarea></label>
@@ -4959,7 +4964,7 @@ function assessmentFormHtml(a,mode){
 }
 function openAssessmentForm(existing,mode){
  editingAssessmentId=mode==="edit"?existing.id:null;
- techDraft=(mode==="edit"&&existing&&existing.technique)?JSON.parse(JSON.stringify(existing.technique)):{};Object.keys(techDraft).forEach(d=>Object.keys(techDraft[d]).forEach(cn=>{let c=techDraft[d][cn];if(c&&cn!=="RBW"&&!c.grade)c.grade=techGradeOf(c)}));techOpen={};techExtraOpen={};techManage={};techTab="game";window._techPick=null;
+ techDraft=(mode==="edit"&&existing&&existing.technique)?JSON.parse(JSON.stringify(existing.technique)):{};Object.keys(techDraft).forEach(d=>Object.keys(techDraft[d]).forEach(cn=>{let c=techDraft[d][cn];if(c&&cn!=="RBW"&&!c.grade)c.grade=techGradeOf(c)}));techOpen={};techExtraOpen={};techManage={};techTab="game";window._techPick=null;window._techUsed=new Set();techSnapshot();
  modal(assessmentFormHtml(existing,mode));
  renderAssessmentSkills();
 }
@@ -5159,6 +5164,45 @@ function techObsFull(d,ci){
  return out;
 }
 function techHidden(d,ci){return(db.techHidden&&db.techHidden[d]&&db.techHidden[d][TECH[d][ci].n])||[]}
+// Shares the effective Technique list (built-in + your own added, minus hidden) with Video Review, so both always use the same wording.
+function techSnapshot(){try{let out={v:1};TECH_DISC.forEach(d=>{out[d]=TECH[d].map((c,ci)=>{let hid=techHidden(d,ci);return{n:c.n,o:techObsFull(d,ci).filter(o=>!hid.includes(o.k)).map(o=>({k:o.k,l:o.l,g:o.g||""}))}})});localStorage.setItem("coachbook_techlist",JSON.stringify(out))}catch(e){}}
+// Technique checks saved in Video Review wait here until you add them to an assessment.
+function techChecksAll(){try{let a=JSON.parse(localStorage.getItem("coachbook_techchecks"));return Array.isArray(a)?a:[]}catch(e){return[]}}
+function techInboxList(){let pl=document.querySelector('select[name="player"]')?.value;if(!pl)return[];let used=window._techUsed||new Set();return techChecksAll().filter(x=>x&&x.player===pl&&!used.has(x.id)&&TECH[x.d])}
+function techInboxPaint(){
+ let box=document.getElementById("techInbox");if(!box)return;
+ let list=techInboxList(),tab=document.querySelector('.techTabs button[data-t="tech"]');
+ if(tab)tab.textContent=list.length?`Technique · ${list.length} new`:"Technique";
+ if(!list.length){box.innerHTML="";return}
+ box.innerHTML=`<div class="card" style="border-color:#10b981"><b>${list.length} technique check${list.length>1?"s":""} from Video Review</b><div class="muted" style="margin:4px 0 6px">${list.map(x=>`${esc(x.cn)} (${esc(x.d)})${x.grade&&TS[x.grade]?" · "+TS[x.grade].l:""}`).join(", ")}</div><div class="muted" style="font-size:var(--fs-1)">Adding replaces any grade you already set for the same component. Nothing is saved until you press Save Assessment.</div><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn primary sm" onclick="techInboxAdd()">Add to this assessment</button><button type="button" class="btn secondary sm" onclick="techInboxDismiss()">Dismiss</button></div></div>`;
+}
+function techInboxAdd(){
+ let list=techInboxList();if(!list.length)return;window._techUsed=window._techUsed||new Set();let needSkills=false;
+ list.forEach(x=>{
+  let c=techComp(x.d,x.cn);if(x.grade)c.grade=x.grade;(x.obs||[]).forEach(k=>{c.obs[k]=true});
+  if(x.comment&&!(c.comment||"").includes(x.comment))c.comment=(c.comment?c.comment+"\n":"")+x.comment;
+  c.frames=[...new Set([...(c.frames||[]),...(x.frames||[])])];
+  let ci=TECH[x.d].findIndex(z=>z.n===x.cn);if(ci>-1)techOpen[`${x.d}_${ci}`]=true;
+  window._techUsed.add(x.id);
+  let cb=document.querySelector(`input[name="disciplines"][value="${x.d}"]`);if(cb&&!cb.checked){cb.checked=true;needSkills=true}
+ });
+ if(needSkills)renderAssessmentSkills();else renderAssessmentTech();
+ techInboxPaint();
+}
+function techInboxDismiss(){
+ let list=techInboxList();if(!list.length)return;if(!confirm("Remove these technique checks? They won't be added to any assessment."))return;
+ let ids=new Set(list.map(x=>x.id));try{localStorage.setItem("coachbook_techchecks",JSON.stringify(techChecksAll().filter(x=>!ids.has(x.id))))}catch(e){}techInboxPaint();
+}
+function techInboxDone(){
+ let used=window._techUsed;if(used&&used.size){try{localStorage.setItem("coachbook_techchecks",JSON.stringify(techChecksAll().filter(x=>!used.has(x.id))))}catch(e){}}window._techUsed=new Set();
+}
+function techReviewClip(){
+ let pl=document.querySelector('select[name="player"]')?.value;if(!pl){alert("Choose a player first.");return}
+ let d=[...document.querySelectorAll('input[name="disciplines"]:checked')].map(x=>x.value).find(x=>TECH[x])||"Batting";
+ techSnapshot();openAnalysisTool("video.html#tc="+encodeURIComponent(pl+"|"+d+"|"));
+}
+window.addEventListener("storage",e=>{if(e.key==="coachbook_techchecks")techInboxPaint()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)techInboxPaint()});
 function techCount(d,cn){let c=(techDraft[d]||{})[cn];return c&&c.obs?Object.keys(c.obs).filter(k=>c.obs[k]).length:0}
 function techSummaryText(d,cn){let c=(techDraft[d]||{})[cn],n=techCount(d,cn),p=[];if(c&&c.grade&&TS[c.grade])p.push(TS[c.grade].l);if(n)p.push(n+" noted");return p.join(" · ")}
 function techComp(d,cn){techDraft[d]=techDraft[d]||{};return techDraft[d][cn]=techDraft[d][cn]||{obs:{},comment:"",adjust:"",link:"",imgs:[],frames:[]}}
@@ -5191,6 +5235,7 @@ function techTabSet(t){
 }
 function renderAssessmentTech(){
  let box=document.getElementById("assessmentTech");if(!box)return;
+ techInboxPaint();
  let sel=[...document.querySelectorAll('input[name="disciplines"]:checked')].map(x=>x.value).filter(d=>TECH[d]);
  if(!sel.length){box.innerHTML=empty("Select Batting, Bowling, Wicketkeeping or Fielding above to record technique.");return}
  box.innerHTML=`<div class="muted" style="margin:4px 0 8px;font-size:var(--fs-1)">Open a component, grade it <b style="color:${TS.G.c}">Good</b> / <b style="color:${TS.M.c}">Monitor</b> / <b style="color:${TS.A.c}">Attention</b>, then tick the observations behind that grade. Components you leave untouched aren't saved.</div>`+sel.map(d=>{
@@ -5223,7 +5268,7 @@ function techCompHtml(d,ci){
   <div class="vmThumbs techFrames" data-ids="${esc(frames.join(","))}"></div>${techPickHtml(d,cn)}
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><label class="btn secondary sm" style="cursor:pointer;margin:0">${icon("camera",14)} Add photo<input type="file" accept="image/*" style="display:none" onchange="techImgAdd('${d}','${esc(cn)}',this)"></label><button type="button" class="btn secondary sm" onclick="techPickFrames('${d}','${esc(cn)}')">${icon("video",14)} Frames from Video Review${frames.length?" ("+frames.length+")":""}</button></div>
   </details>
-  <div class="row" style="margin-top:8px"><button type="button" class="btn secondary sm" onclick="techManageToggle('${key}')">${man?"Done":"Manage list"}</button></div>`;
+  <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn secondary sm" onclick="techManageToggle('${key}')">${man?"Done":"Manage list"}</button></div>`;
  let open=techOpen[key]?" open":"";
  return `<details class="techComp"${open} ontoggle="techOpen['${key}']=this.open"><summary><b>${esc(cn)}</b><span class="muted techSum" id="ts_${d}_${ci}">${esc(techSummaryText(d,cn))}</span></summary><div class="techBody">${body}</div></details>`;
 }
@@ -5308,7 +5353,7 @@ function techViewHtml(p,forPrint){
    let cleared=pk.filter(k=>!keys.includes(k));
    let colr=g?TS[g].c:"var(--muted)";
    let chips=keys.map(k=>`<span class="techChip" style="border-color:${colr};color:${colr}">${esc(k)}</span>`).join("");
-   return `<div class="item" style="display:block"><b>${esc(cn)}</b> ${g?`<span class="techChip" style="background:${TS[g].c};border-color:${TS[g].c};color:${g==="M"?"#1a1200":"#fff"}">${TS[g].l}</span>`:""}${note?`<span class="muted" style="font-size:var(--fs-1)"> ${note} · was ${TS[pg].l}</span>`:""} <span class="muted" style="font-size:var(--fs-1)">${esc(fmtDate(cur.date))}</span><div style="margin-top:4px">${chips}</div>${cleared.length?`<div class="muted" style="font-size:var(--fs-1);margin-top:2px">No longer noted: ${esc(cleared.slice(0,4).join(", "))}${cleared.length>4?"…":""}</div>`:""}${c.comment?`<div style="margin-top:4px">${esc(c.comment)}</div>`:""}${c.adjust?`<div style="margin-top:4px"><b>Adjustments:</b> ${esc(c.adjust)}</div>`:""}${c.link&&!forPrint?`<div style="margin-top:4px"><a href="${esc(c.link)}" target="_blank" rel="noopener" class="tag">${icon("video",14)} Video</a></div>`:""}${(c.imgs||[]).length?`<div class="techMedia">${c.imgs.map(u=>`<img src="${u}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px">`).join("")}</div>`:""}${(!forPrint&&(c.frames||[]).length)?`<div class="vmThumbs" data-ids="${esc(c.frames.join(","))}"></div>`:""}</div>`;
+   return `<div class="item" style="display:block"><b>${esc(cn)}</b> ${g?`<span class="techChip" style="background:${TS[g].c};border-color:${TS[g].c};color:${g==="M"?"#1a1200":"#fff"}">${TS[g].l}</span>`:""}${(c.frames&&c.frames.length)?` <span class="techChip" ${forPrint?"":`data-m="${esc(c.frames[0])}" onclick="vmStudio(this)" style="cursor:pointer"`}>${icon("video",13)} ${c.frames.length}</span>`:""}${note?`<span class="muted" style="font-size:var(--fs-1)"> ${note} · was ${TS[pg].l}</span>`:""} <span class="muted" style="font-size:var(--fs-1)">${esc(fmtDate(cur.date))}</span><div style="margin-top:4px">${chips}</div>${cleared.length?`<div class="muted" style="font-size:var(--fs-1);margin-top:2px">No longer noted: ${esc(cleared.slice(0,4).join(", "))}${cleared.length>4?"…":""}</div>`:""}${c.comment?`<div style="margin-top:4px">${esc(c.comment)}</div>`:""}${c.adjust?`<div style="margin-top:4px"><b>Adjustments:</b> ${esc(c.adjust)}</div>`:""}${c.link&&!forPrint?`<div style="margin-top:4px"><a href="${esc(c.link)}" target="_blank" rel="noopener" class="tag">${icon("video",14)} Video</a></div>`:""}${(c.imgs||[]).length?`<div class="techMedia">${c.imgs.map(u=>`<img src="${u}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px">`).join("")}</div>`:""}${(!forPrint&&(c.frames||[]).length)?`<div class="vmThumbs" data-ids="${esc(c.frames.join(","))}"></div>`:""}</div>`;
   }).join("");
   return `<div class="card"><b>${esc(d)}</b>${cards}</div>`;
  }).join("");
@@ -5383,7 +5428,7 @@ function saveAssessment(e){
   a.id=uid("assess");
   db.assessments.push(a);
  }
- editingAssessmentId=null;closeM();save();
+ editingAssessmentId=null;closeM();save();techInboxDone();
  try{goalAfterAssessment(a)}catch(err){}
 }
 function delAssessment(id){if(confirm("Delete this assessment?")){db.assessments=db.assessments.filter(x=>x.id!==id);save()}}
@@ -10804,6 +10849,7 @@ function calNextMonth(){calMonth++;if(calMonth>11){calMonth=0;calYear++}calendar
 function calToday(){let t=new Date();calYear=t.getFullYear();calMonth=t.getMonth();calendar()}
 function openAnalysisTool(url){
  if(!requirePremium("Analysis Tools"))return;
+ if(/^video\.html/.test(url))techSnapshot();
  window.open(url,"_blank");
 }
 function analysisTools(){
@@ -13788,7 +13834,7 @@ function teamOverview(name){
 })();
 function renderAll(){refreshProfileBadge();dashboard();sessions();reflections();players();assessments();drills();matches();analysisTools();reports();booking();calendar();camps();organisation();accountPage()}initApp();
 if("serviceWorker" in navigator && /(^|\/)app\.html$/.test(location.pathname)){
- window.addEventListener("load",()=>{
+ window.addEventListener("load",()=>{setTimeout(techSnapshot,2500);
   navigator.serviceWorker.register("sw.js").catch(()=>{});
  });
 }
