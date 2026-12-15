@@ -22,7 +22,7 @@
 // doesn't leave a stale cache lingering for someone who hasn't opened the
 // app in a while.
 
-const CACHE_VERSION = "procoachos-v223";
+const CACHE_VERSION = "procoachos-v224";
 
 // Every real, installable shell this service worker covers. Each entry's
 // filename is also what the fetch handler matches request URLs against, and
@@ -108,7 +108,7 @@ self.addEventListener("fetch", (event) => {
 // is chosen HERE, from a tiny summary the app keeps in IndexedDB, so session
 // details never leave the phone. If the summary is missing, the server's
 // generic wording is shown instead.
-function nudgeRead() {
+function nudgeIdb(key, put) {
   return new Promise((res) => {
     try {
       const rq = indexedDB.open("coachbook_idb", 1);
@@ -118,8 +118,9 @@ function nudgeRead() {
       rq.onsuccess = () => {
         try {
           const d = rq.result;
-          const g = d.transaction("profiles", "readonly").objectStore("profiles").get("nudge_snapshot");
-          g.onsuccess = () => { d.close(); res(g.result || null); };
+          const st = d.transaction("profiles", put === undefined ? "readonly" : "readwrite").objectStore("profiles");
+          const g = put === undefined ? st.get(key) : st.put(put, key);
+          g.onsuccess = () => { d.close(); res(put === undefined ? (g.result || null) : true); };
           g.onerror = () => { d.close(); res(null); };
         } catch (e) { res(null); }
       };
@@ -131,26 +132,79 @@ function nudgeFmt(t) {
   const [h, m] = t.slice(0, 5).split(":").map(Number);
   return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (h >= 12 ? "PM" : "AM");
 }
-function nudgeText(kind, snap) {
-  const d = new Date();
-  const today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  const todays = snap.s.filter((x) => x.d === today).sort((a, b) => String(a.t).localeCompare(String(b.t)));
-  const enc = (id) => "./app.html#nudge=" + id;
+function nudgeYmd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+// Builds the notification text from the summary the app keeps on the phone.
+// snap: { s: sessions, m: matches/fixtures, lb: last backup date, bn: never backed up but has data,
+//         na: players not assessed in 30 days, p: { m, e, days } }
+function nudgeText(kind, snap, st) {
+  const now = new Date(), today = nudgeYmd(now);
+  const day = (n) => nudgeYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
+  const S = snap.s || [], M = snap.m || [], p = snap.p || {};
+  const byTime = (a, b) => String(a.t).localeCompare(String(b.t));
+  const enc = encodeURIComponent, url = (h) => "./app.html#nudge=" + h;
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const todays = S.filter((x) => x.d === today).sort(byTime);
+  const times = todays.map((x) => nudgeFmt(x.t)).filter(Boolean).join(", ");
+
+  // Backup: at most once a week, once it is a week overdue. Rides on the morning
+  // nudge, or on the evening one if the morning one is switched off.
+  let bDays = null;
+  if (snap.lb) bDays = Math.floor((new Date(today) - new Date(snap.lb)) / 864e5);
+  else if (snap.bn) bDays = 999;
+  const slot = p.m === false ? "e" : "m";
+  const bkDue = bDays !== null && bDays >= 7 && kind === slot && (!st || !st.backupAt || Date.now() - st.backupAt >= 7 * 864e5);
+  const bkShort = bDays >= 999 ? "No backup yet." : "Backup is " + bDays + " days old.";
+
   if (kind === "m") {
-    if (todays.length === 1) {
+    const ms = M.filter((x) => x.d <= today && (x.e || x.d) >= today);
+    let r;
+    if (ms.length) {
+      r = { title: ms.length === 1 ? "Match today" : ms.length + " matches today", body: ms[0].n + "." + (todays.length ? " Plus a session" + (times ? " at " + times : "") + "." : ""), url: url("matches") };
+    } else if (todays.length === 1) {
       const x = todays[0], t = nudgeFmt(x.t);
-      return { title: "Session today" + (t ? " · " + t : ""), body: x.n + ". Open your plan.", url: enc("plan:" + encodeURIComponent(x.id)) };
+      r = { title: "Session today" + (t ? " · " + t : ""), body: x.n + ". Open your plan.", url: url("plan:" + enc(x.id)) };
+    } else if (todays.length > 1) {
+      r = { title: todays.length + " sessions today", body: (times ? times + ". " : "") + "Open your plan.", url: url("sessions") };
+    } else {
+      r = { title: "Nothing planned today", body: "Rest day, or a session to plan? Tap to plan one.", url: url("new") };
     }
-    if (todays.length > 1) {
-      const times = todays.map((x) => nudgeFmt(x.t)).filter(Boolean);
-      return { title: todays.length + " sessions today", body: (times.length ? times.join(", ") + ". " : "") + "Open your plan.", url: enc("sessions") };
+    if (bkDue) {
+      if (r.title === "Nothing planned today") r = { title: "Back up your data", body: (bDays >= 999 ? "You haven't backed up yet." : "Your last backup was " + bDays + " days ago.") + " It takes a minute.", url: url("backup") };
+      else r.body += " " + bkShort;
+      r.backup = true;
     }
-    return { title: "Nothing planned today", body: "Rest day, or a session to plan? Tap to plan one.", url: enc("new") };
+    return r;
   }
+
   const pend = todays.filter((x) => !x.r);
-  if (pend.length === 1) return { title: "Reflect on today's session", body: pend[0].n + " isn't reflected yet. It takes 2 minutes.", url: enc("reflect:" + encodeURIComponent(pend[0].id)) };
-  if (pend.length > 1) return { title: "Reflect on today's sessions", body: pend.length + " sessions aren't reflected yet.", url: enc("reflect:" + encodeURIComponent(pend[0].id)) };
-  return { title: "All caught up", body: todays.length ? "Today's reflections are done. See you tomorrow." : "No session today, so nothing to reflect on.", url: enc("home") };
+  const lo14 = day(-14);
+  const earlier = S.filter((x) => x.d < today && x.d >= lo14 && !x.r).sort((a, b) => b.d.localeCompare(a.d));
+  const mp = M.filter((x) => (x.e || x.d) === today && !x.x);
+  const tm = S.filter((x) => x.d === day(1)).sort(byTime);
+  let title, body, u;
+  if (pend.length === 1) { title = "Reflect on today's session"; body = pend[0].n + " isn't reflected yet. It takes 2 minutes."; u = "reflect:" + enc(pend[0].id); }
+  else if (pend.length > 1) { title = "Reflect on today's sessions"; body = pend.length + " sessions aren't reflected yet."; u = "reflect:" + enc(pend[0].id); }
+  else if (earlier.length) { title = "Reflections waiting"; body = (earlier.length === 1 ? "1 earlier session isn't" : earlier.length + " earlier sessions aren't") + " reflected yet."; u = "reflect:" + enc(earlier[0].id); }
+  else if (mp.length) { title = "Log today's match"; body = mp[0].n + " isn't logged yet."; u = (mp[0].k === "f" ? "fixture:" : "match:") + enc(mp[0].id); }
+  else { title = "All caught up"; body = todays.length ? "Today's reflections are done." + (tm.length ? "" : " See you tomorrow.") : "No session today, so nothing to reflect on."; u = "home"; }
+
+  const extra = [];
+  if (pend.length && earlier.length) extra.push("Plus " + earlier.length + " earlier.");
+  if ((pend.length || earlier.length) && mp.length) extra.push(mp[0].n + " not logged.");
+  if (tm.length === 1) extra.push("Tomorrow " + (nudgeFmt(tm[0].t) ? nudgeFmt(tm[0].t) + " " : "") + tm[0].n + (tm[0].pl ? "." : " (no plan yet)."));
+  else if (tm.length > 1) extra.push("Tomorrow: " + plural(tm.length, "session") + (tm.every((x) => x.pl) ? "." : ", plan missing."));
+  if (bkDue) extra.push(bkShort);
+  // Weekly summary: on the last day of the week the coach has nudges switched on.
+  const days = Array.isArray(p.days) && p.days.length ? p.days : [1, 2, 3, 4, 5, 6];
+  const idx = (now.getDay() + 6) % 7;
+  if (idx === Math.max(...days.map((d) => (d + 6) % 7))) {
+    const wk = S.filter((x) => x.d >= day(-idx) && x.d <= today);
+    if (wk.length) extra.push("This week: " + plural(wk.length, "session") + ", " + wk.filter((x) => x.r).length + " reflected." + (snap.na > 0 ? " " + plural(snap.na, "player") + " not assessed in 30 days." : ""));
+  }
+  while (extra.length && (body + " " + extra.join(" ")).length > 200) extra.pop();
+  const r = { title, body: [body, ...extra].join(" "), url: "./app.html#nudge=" + u };
+  if (bkDue && extra.includes(bkShort)) r.backup = true;
+  return r;
 }
 
 self.addEventListener("push", (event) => {
@@ -161,9 +215,13 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     if (data.nudge) {
       try {
-        const snap = await nudgeRead();
-        const t = snap && snap.v === 1 && Array.isArray(snap.s) ? nudgeText(data.nudge, snap) : null;
-        if (t) { data.title = t.title; data.body = t.body; data.url = t.url; }
+        const snap = await nudgeIdb("nudge_snapshot");
+        const st = (await nudgeIdb("nudge_state")) || {};
+        const t = snap && snap.v >= 1 && Array.isArray(snap.s) ? nudgeText(data.nudge, snap, st) : null;
+        if (t) {
+          data.title = t.title; data.body = t.body; data.url = t.url;
+          if (t.backup) await nudgeIdb("nudge_state", { ...st, backupAt: Date.now() });
+        }
       } catch (e) {}
     }
     await self.registration.showNotification(data.title, {

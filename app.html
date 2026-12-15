@@ -11025,7 +11025,7 @@ async function exportBackup(silent){
  let a=document.createElement("a");a.href=url;a.download="ProCoach-OS-Backup-"+today()+".json";
  document.body.appendChild(a);a.click();document.body.removeChild(a);
  URL.revokeObjectURL(url);
- localStorage.setItem("coachbook_last_backup",today());
+ localStorage.setItem("coachbook_last_backup",today());try{nudgeSnap()}catch(e){}
  refreshBackupBadge();
  if(!silent)accountPage();
 }
@@ -11677,10 +11677,18 @@ function nudgeGet(){
 function nudgeSet(o){try{localStorage.setItem(NUDGE_KEY,JSON.stringify(o))}catch(e){}}
 function nudgeSnap(force){
  if(typeof db==="undefined"||!db||!db.sessions)return;
- let now=Date.now(),lo=localISO(new Date(now-3*864e5)),hi=localISO(new Date(now+30*864e5));
- let s=activeSessions().filter(x=>x.date&&x.date>=lo&&x.date<=hi).map(x=>({id:x.id,d:x.date,t:x.time||"",n:x.title||x.squad||"Session",r:db.reflections.some(r=>r.sessionId===x.id)}));
- let sig=JSON.stringify(s);if(!force&&sig===nudgeSnap._sig)return;nudgeSnap._sig=sig;
- idbSet("nudge_snapshot",{v:1,at:now,s}).catch(()=>{});
+ let now=Date.now(),day=n=>localISO(new Date(now+n*864e5)),lo=day(-14),hi=day(30);
+ let planned=x=>((x.mainDrillIds||[]).length+(x.gameDrillIds||[]).length)>0||(Array.isArray(x.netPlan)&&x.netPlan.length>0);
+ let s=activeSessions().filter(x=>x.date&&x.date>=lo&&x.date<=hi).map(x=>({id:x.id,d:x.date,t:x.time||"",n:x.title||x.squad||"Session",r:db.reflections.some(r=>r.sessionId===x.id),pl:planned(x)?1:0}));
+ // Matches (and fixtures not yet logged) from yesterday to two days ahead, for match-day nudges.
+ let m=db.matches.filter(x=>x.date&&x.date<=day(2)&&matchEnd(x)>=day(-1)).map(x=>({k:"m",id:x.id,d:x.date,e:matchEnd(x),n:matchLabel(x),x:!!(x.outcome||x.result)}));
+ (db.tournaments||[]).forEach(t=>(t.fixtures||[]).filter(f=>f.date&&f.date>=day(-1)&&f.date<=day(2)&&!db.matches.some(x=>x.tournamentId===t.id&&x.date===f.date)).forEach(f=>m.push({k:"f",id:t.id+"|"+f.id,d:f.date,e:f.date,n:"vs "+(f.opponent||"Opposition"),x:false})));
+ let lb=localStorage.getItem("coachbook_last_backup")||"";
+ let cut=day(-30),na=activePlayers().filter(p=>!db.assessments.some(a=>a.player===p.name&&String(a.date||"")>=cut)).length;
+ let n=nudgeGet(),p={m:n.mOn,e:n.eOn,days:n.days};
+ let snap={v:2,s,m,lb,bn:!lb&&(db.sessions.length+db.players.length)>=5,na,p};
+ let sig=JSON.stringify(snap);if(!force&&sig===nudgeSnap._sig)return;nudgeSnap._sig=sig;snap.at=now;
+ idbSet("nudge_snapshot",snap).catch(()=>{});
 }
 function nudgeEnv(){
  if(!("serviceWorker" in navigator)||!("PushManager" in window)||typeof Notification==="undefined"){
@@ -11737,7 +11745,7 @@ async function nudgeToggle(){
  }
  accountPage();
 }
-async function nudgeChanged(){let ok=await nudgeSync(true);accountPage();return ok}
+async function nudgeChanged(){nudgeSnap();let ok=await nudgeSync(true);accountPage();return ok}
 function nudgeSwitch(k){let n=nudgeGet();n[k+"On"]=!n[k+"On"];nudgeSet(n);nudgeChanged()}
 function nudgeTime(k,v){if(!/^\d{2}:\d{2}$/.test(v))return;let n=nudgeGet();n[k+"Time"]=v.slice(0,3)+String(Math.floor(+v.slice(3,5)/5)*5).padStart(2,"0");nudgeSet(n);nudgeChanged()}
 function nudgeDay(d){let n=nudgeGet();n.days=n.days.includes(d)?n.days.filter(x=>x!==d):[...n.days,d];nudgeSet(n);nudgeChanged()}
@@ -11760,6 +11768,10 @@ function nudgeOpen(h){
  else if(k==="reflect"&&has(id)){go("reflections");newReflectionForSession(id)}
  else if(k==="new"){go("sessions");newSession()}
  else if(k==="sessions")go("sessions");
+ else if(k==="matches")go("matches");
+ else if(k==="match"&&db.matches.some(m=>m.id===id)){go("matches");editMatch(id)}
+ else if(k==="fixture"){let [tid,fid]=id.split("|");if(db.tournaments&&db.tournaments.some(t=>t.id===tid&&(t.fixtures||[]).some(f=>f.id===fid))){go("matches");logMatchFromFixture(tid,fid)}else go("matches")}
+ else if(k==="backup"){go("account");acctOpen="backup";accountPage()}
  else go("dashboard");
 }
 function nudgeHash(){
