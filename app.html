@@ -565,6 +565,9 @@ html.hc .tag{border:1.5px solid var(--ink)}
 html.hc :focus-visible{outline:3px solid var(--gold)!important;outline-offset:2px}
 html.hc .lkKey{border:2px solid var(--ink)}
 .hcRow{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.nTog{flex:none;width:46px;height:27px;border-radius:99px;background:var(--line);position:relative;border:0;padding:0;cursor:pointer}.nTog i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .15s}.nTog.on{background:var(--g)}.nTog.on i{left:22px}
+.nRow{display:flex;align-items:center;gap:12px;justify-content:space-between}.nTime{font:inherit;font-size:22px;font-weight:700;color:inherit;background:transparent;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:8px;color-scheme:dark light}
+.nDays{display:flex;gap:6px;justify-content:space-between;margin-top:10px}.nDay{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface2,transparent);color:inherit;font-weight:700;font-size:12px;cursor:pointer;padding:0}.nDay.on{background:var(--g);border-color:var(--g);color:#05241a}
 
 .btn.sm{padding:6px 10px;font-size:var(--fs-1)}
 .techTabs{display:flex;gap:8px;margin:14px 0 6px}.techTabs .btn{flex:1;margin:0}
@@ -1914,6 +1917,7 @@ async function checkTodaysSessionReminder(){
  // leaves this device, so there is nothing server-side to trigger this
  // from while the app is closed, unlike the booking push notifications.
  if(!("serviceWorker" in navigator)||typeof Notification==="undefined"||Notification.permission!=="granted")return;
+ try{let nn=JSON.parse(localStorage.getItem("coachbook_nudge"));if(nn&&nn.on&&nn.mOn!==false)return}catch(e){} // the morning push nudge replaces this
  let todaysSessions=activeSessions().filter(s=>s.date===today());
  if(!todaysSessions.length)return;
  let flagKey="coachbook_reminder_shown_"+today();
@@ -2015,11 +2019,12 @@ function initApp(){
    let lastPage=null;try{lastPage=sessionStorage.getItem("lastActivePage")}catch(e){}
    if(lastPage && lastPage!=="dashboard" && pages.some(p=>p[0]===lastPage)){go(lastPage,null,true)}
    try{returnRestore()}catch(e){}
+   try{nudgeHash()}catch(e){}
   }
  });
 }
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));const localISO=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const today=()=>localISO(new Date());
-function save(){try{syncTournamentSquads()}catch(e){}idbSet(DB_KEY,db).catch(err=>console.warn("IndexedDB save failed",err));try{localStorage.setItem(DB_KEY,JSON.stringify(db))}catch(e){}renderAll()}function head(t,s){return `<button class="backBtn noPrint" onclick="goBack()">${icon("chevronLeft",13)} Back</button><div class="hero"><h1>${t}</h1><div class="muted">${s}</div></div>`}function emptyRich(title,text,btn,fn){return `<div class="emptyRich"><b>${title}</b><p>${text}</p>${btn?`<button class="btn primary" onclick="${fn}">${btn}</button>`:""}</div>`}function empty(t){return `<div class="empty">${t}</div>`}
+function save(){try{syncTournamentSquads()}catch(e){}idbSet(DB_KEY,db).catch(err=>console.warn("IndexedDB save failed",err));try{localStorage.setItem(DB_KEY,JSON.stringify(db))}catch(e){}try{nudgeSnap()}catch(e){}renderAll()}function head(t,s){return `<button class="backBtn noPrint" onclick="goBack()">${icon("chevronLeft",13)} Back</button><div class="hero"><h1>${t}</h1><div class="muted">${s}</div></div>`}function emptyRich(title,text,btn,fn){return `<div class="emptyRich"><b>${title}</b><p>${text}</p>${btn?`<button class="btn primary" onclick="${fn}">${btn}</button>`:""}</div>`}function empty(t){return `<div class="empty">${t}</div>`}
 function cssVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||"#10b981"}
 function icon(name,size){
  size=size||18;
@@ -11656,6 +11661,115 @@ function exportCalendarICS(){
  document.body.appendChild(a);a.click();document.body.removeChild(a);
  URL.revokeObjectURL(url);
 }
+/* ===== Daily nudges (morning plan / evening reflect) ===== */
+// The server (booking Worker) only knows this phone's push address, two times,
+// the chosen weekdays and the UTC offset. The wording is picked on the phone by
+// sw.js from the small summary that nudgeSnap() keeps in IndexedDB.
+const NUDGE_KEY="coachbook_nudge",NUDGE_SYNC="coachbook_nudge_sync";
+function nudgeGet(){
+ let p=null;try{p=JSON.parse(localStorage.getItem(NUDGE_KEY))}catch(e){}
+ p=p&&typeof p==="object"?p:{};
+ let rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,"0")).join("");
+ let o={on:!!p.on,mOn:p.mOn!==false,mTime:/^\d{2}:\d{2}$/.test(p.mTime||"")?p.mTime:"07:00",eOn:p.eOn!==false,eTime:/^\d{2}:\d{2}$/.test(p.eTime||"")?p.eTime:"19:30",days:Array.isArray(p.days)?p.days.filter(d=>d>=0&&d<=6):[1,2,3,4,5,6],id:p.id||rnd(12),key:p.key||rnd(16)};
+ if(!p.id)nudgeSet(o);
+ return o;
+}
+function nudgeSet(o){try{localStorage.setItem(NUDGE_KEY,JSON.stringify(o))}catch(e){}}
+function nudgeSnap(force){
+ if(typeof db==="undefined"||!db||!db.sessions)return;
+ let now=Date.now(),lo=localISO(new Date(now-3*864e5)),hi=localISO(new Date(now+30*864e5));
+ let s=activeSessions().filter(x=>x.date&&x.date>=lo&&x.date<=hi).map(x=>({id:x.id,d:x.date,t:x.time||"",n:x.title||x.squad||"Session",r:db.reflections.some(r=>r.sessionId===x.id)}));
+ let sig=JSON.stringify(s);if(!force&&sig===nudgeSnap._sig)return;nudgeSnap._sig=sig;
+ idbSet("nudge_snapshot",{v:1,at:now,s}).catch(()=>{});
+}
+function nudgeEnv(){
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||typeof Notification==="undefined"){
+  let ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  return ios&&!isStandaloneMode()?"ios":"unsupported";
+ }
+ return Notification.permission==="denied"?"denied":"ok";
+}
+function nudgeSub(){let n=nudgeGet(),e=nudgeEnv();return e==="ok"?(n.on?"On: morning "+fmtTime(n.mTime)+", evening "+fmtTime(n.eTime):"Off"):e==="ios"?"Add to Home Screen first":e==="denied"?"Blocked on this phone":"Not available here"}
+function nudgeCardHtml(){
+ let n=nudgeGet(),env=nudgeEnv();
+ let tog=(on,fn,label)=>`<button type="button" class="nTog ${on?"on":""}" role="switch" aria-checked="${on}" aria-label="${label}" onclick="${fn}"><i></i></button>`;
+ if(env==="ios")return `<div class="card" style="border-color:var(--gold)"><b style="color:var(--gold)">Add to Home Screen first</b>
+  <ol class="muted" style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li>Tap the <b>Share</b> button in Safari</li><li>Choose <b>Add to Home Screen</b></li><li>Open ProCoach OS from the new icon, then come back here</li></ol></div>`;
+ if(env==="unsupported")return `<div class="card"><b>Not available in this browser</b><div class="muted" style="margin-top:4px">This browser can't show notifications from ProCoach OS. Chrome on Android, or the app added to the Home Screen on iPhone, can.</div></div>`;
+ if(env==="denied")return `<div class="card" style="border-color:var(--gold)"><b style="color:var(--gold)">Notifications are blocked</b><div class="muted" style="margin-top:4px">Turn them back on in the phone's Settings, under Notifications, for ProCoach OS. Then come back here and switch Daily nudges on.</div></div>`;
+ let head=`<div class="card"><div class="nRow"><div><b>Daily nudges</b><div class="muted" style="font-size:var(--fs-3)">${n.on?"On this phone":"A morning prompt to plan, an evening prompt to reflect"}</div></div>${tog(n.on,"nudgeToggle()","Daily nudges")}</div></div>`;
+ if(!n.on)return head+`<div class="muted" style="font-size:var(--fs-3);margin-top:8px">Your session details never leave this phone.</div>`;
+ let slot=(k,title,sub,on,time)=>`<div class="card" style="margin-top:10px"><div class="nRow"><div><b>${title}</b><div class="muted" style="font-size:var(--fs-3)">${sub}</div></div>${tog(on,`nudgeSwitch('${k}')`,title)}</div>${on?`<input class="nTime" type="time" step="300" value="${time}" onchange="nudgeTime('${k}',this.value)" aria-label="${title} time">`:""}</div>`;
+ let dl=[[1,"M"],[2,"T"],[3,"W"],[4,"T"],[5,"F"],[6,"S"],[0,"S"]];
+ return head+slot("m","Morning · plan the day","Tells you what's on today",n.mOn,n.mTime)+slot("e","Evening · reflect","Reminds you to reflect on today's session",n.eOn,n.eTime)
+  +`<div class="card" style="margin-top:10px"><b>Days</b><div class="nDays">${dl.map(([d,l])=>`<button type="button" class="nDay ${n.days.includes(d)?"on":""}" onclick="nudgeDay(${d})" aria-pressed="${n.days.includes(d)}">${l}</button>`).join("")}</div></div>
+  <div class="toolbar" style="margin-top:10px"><button class="btn secondary" onclick="nudgeTest('m')">Test the morning one</button><button class="btn secondary" onclick="nudgeTest('e')">Test the evening one</button></div>
+  <div id="nudgeMsg" class="muted" style="font-size:var(--fs-3);margin-top:6px"></div>
+  <div class="muted" style="font-size:var(--fs-3);margin-top:8px">Times snap to 5 minutes and a nudge can arrive a few minutes late. Your session details never leave this phone.</div>`;
+}
+async function nudgeSync(force){
+ let n=nudgeGet();if(!n.on||nudgeEnv()==="ios"||nudgeEnv()==="unsupported")return false;
+ try{
+  if(Notification.permission==="denied")return false;
+  if(Notification.permission!=="granted"){let p=await Notification.requestPermission();if(p!=="granted"){accountPage();return false}}
+  let reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
+  let body={id:n.id,key:n.key,subscription:sub.toJSON(),mOn:n.mOn,mTime:n.mTime,eOn:n.eOn,eTime:n.eTime,days:n.days,off:-new Date().getTimezoneOffset()};
+  let sig=JSON.stringify([body.subscription.endpoint,body.mOn,body.mTime,body.eOn,body.eTime,body.days,body.off]);
+  let last=null;try{last=JSON.parse(localStorage.getItem(NUDGE_SYNC))}catch(e){}
+  if(!force&&last&&last.sig===sig&&Date.now()-last.at<7*864e5)return true;
+  let r=await fetch(BOOKING_API+"/api/nudge/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error("save "+r.status);
+  localStorage.setItem(NUDGE_SYNC,JSON.stringify({sig,at:Date.now()}));
+  nudgeSnap(true);return true;
+ }catch(e){if(force)alert("Couldn't reach the notification service. Check your connection and try again.");return false}
+}
+async function nudgeToggle(){
+ if(!requireWriteAccess())return;
+ let n=nudgeGet();
+ if(!n.on){
+  n.on=true;nudgeSet(n);
+  let ok=await nudgeSync(true);
+  if(!ok){n=nudgeGet();n.on=false;nudgeSet(n)}
+ }else{
+  n.on=false;nudgeSet(n);try{localStorage.removeItem(NUDGE_SYNC)}catch(e){}
+  fetch(BOOKING_API+"/api/nudge/off",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:n.id,key:n.key})}).catch(()=>{});
+ }
+ accountPage();
+}
+async function nudgeChanged(){let ok=await nudgeSync(true);accountPage();return ok}
+function nudgeSwitch(k){let n=nudgeGet();n[k+"On"]=!n[k+"On"];nudgeSet(n);nudgeChanged()}
+function nudgeTime(k,v){if(!/^\d{2}:\d{2}$/.test(v))return;let n=nudgeGet();n[k+"Time"]=v.slice(0,3)+String(Math.floor(+v.slice(3,5)/5)*5).padStart(2,"0");nudgeSet(n);nudgeChanged()}
+function nudgeDay(d){let n=nudgeGet();n.days=n.days.includes(d)?n.days.filter(x=>x!==d):[...n.days,d];nudgeSet(n);nudgeChanged()}
+async function nudgeTest(kind){
+ let msg=document.getElementById("nudgeMsg"),say=t=>{if(msg)msg.textContent=t};
+ let n=nudgeGet();say("Sending…");nudgeSnap(true);
+ if(!(await nudgeSync(false))){say("Couldn't set this phone up for notifications.");return}
+ try{
+  let r=await fetch(BOOKING_API+"/api/nudge/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:n.id,key:n.key,kind})});
+  let j={};try{j=await r.json()}catch(e){}
+  say(r.ok&&j.ok?"Sent. It should arrive in a few seconds.":(j.error||"Couldn't send the test."));
+ }catch(e){say("Couldn't reach the notification service.")}
+}
+// Tapping a nudge: sw.js messages the open app, or opens it with #nudge=...
+function nudgeOpen(h){
+ let [k,idRaw]=String(h||"").split(":"),id="";try{id=idRaw?decodeURIComponent(idRaw):""}catch(e){}
+ let has=i=>db.sessions.some(s=>s.id===i&&!s.deletedAt);
+ try{closeM()}catch(e){}
+ if(k==="plan"&&has(id)){go("sessions");editSession(id)}
+ else if(k==="reflect"&&has(id)){go("reflections");newReflectionForSession(id)}
+ else if(k==="new"){go("sessions");newSession()}
+ else if(k==="sessions")go("sessions");
+ else go("dashboard");
+}
+function nudgeHash(){
+ if(!/^#nudge=/.test(location.hash))return;
+ let h=location.hash.slice(7);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+ nudgeOpen(h);
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type==="nudge")nudgeOpen(e.data.hash)});
+window.addEventListener("load",()=>setTimeout(()=>{try{nudgeSnap();nudgeSync(false)}catch(e){}},3500));
+/* ===== end daily nudges ===== */
 let acctOpen=null;
 function acctToggle(id,el){if(el.open){acctOpen=id;document.querySelectorAll(".setGrp[open]").forEach(d=>{if(d!==el)d.open=false})}else if(acctOpen===id)acctOpen=""}
 function accountPage(){
@@ -11723,6 +11837,7 @@ function accountPage(){
  <button class="btn primary" style="margin-top:12px" onclick="newProfile()">+ Add Coach Profile</button>
 
 `)
+ +grp("notify","Notifications",nudgeSub(),nudgeCardHtml())
  +grp("display","Display & app lock","Contrast, text and app lock",` ${hcCardHtml()}
 
  ${lockCardHtml()}

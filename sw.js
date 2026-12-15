@@ -22,7 +22,7 @@
 // doesn't leave a stale cache lingering for someone who hasn't opened the
 // app in a while.
 
-const CACHE_VERSION = "procoachos-v222";
+const CACHE_VERSION = "procoachos-v223";
 
 // Every real, installable shell this service worker covers. Each entry's
 // filename is also what the fetch handler matches request URLs against, and
@@ -104,29 +104,92 @@ self.addEventListener("fetch", (event) => {
 // A push arriving carries the exact { title, body, url } payload the
 // booking Worker encrypted and sent — display it, and route a tap on it
 // to the right page rather than just opening the app's front door.
+// Daily nudges: the server sends a plain { nudge: "m"|"e" } push. The wording
+// is chosen HERE, from a tiny summary the app keeps in IndexedDB, so session
+// details never leave the phone. If the summary is missing, the server's
+// generic wording is shown instead.
+function nudgeRead() {
+  return new Promise((res) => {
+    try {
+      const rq = indexedDB.open("coachbook_idb", 1);
+      // Same schema the app creates, in case a push ever arrives before the app has run.
+      rq.onupgradeneeded = (e) => { const d = e.target.result; if (!d.objectStoreNames.contains("profiles")) d.createObjectStore("profiles"); };
+      rq.onerror = () => res(null);
+      rq.onsuccess = () => {
+        try {
+          const d = rq.result;
+          const g = d.transaction("profiles", "readonly").objectStore("profiles").get("nudge_snapshot");
+          g.onsuccess = () => { d.close(); res(g.result || null); };
+          g.onerror = () => { d.close(); res(null); };
+        } catch (e) { res(null); }
+      };
+    } catch (e) { res(null); }
+  });
+}
+function nudgeFmt(t) {
+  if (!t || !/^\d{2}:\d{2}/.test(t)) return "";
+  const [h, m] = t.slice(0, 5).split(":").map(Number);
+  return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (h >= 12 ? "PM" : "AM");
+}
+function nudgeText(kind, snap) {
+  const d = new Date();
+  const today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const todays = snap.s.filter((x) => x.d === today).sort((a, b) => String(a.t).localeCompare(String(b.t)));
+  const enc = (id) => "./app.html#nudge=" + id;
+  if (kind === "m") {
+    if (todays.length === 1) {
+      const x = todays[0], t = nudgeFmt(x.t);
+      return { title: "Session today" + (t ? " · " + t : ""), body: x.n + ". Open your plan.", url: enc("plan:" + encodeURIComponent(x.id)) };
+    }
+    if (todays.length > 1) {
+      const times = todays.map((x) => nudgeFmt(x.t)).filter(Boolean);
+      return { title: todays.length + " sessions today", body: (times.length ? times.join(", ") + ". " : "") + "Open your plan.", url: enc("sessions") };
+    }
+    return { title: "Nothing planned today", body: "Rest day, or a session to plan? Tap to plan one.", url: enc("new") };
+  }
+  const pend = todays.filter((x) => !x.r);
+  if (pend.length === 1) return { title: "Reflect on today's session", body: pend[0].n + " isn't reflected yet. It takes 2 minutes.", url: enc("reflect:" + encodeURIComponent(pend[0].id)) };
+  if (pend.length > 1) return { title: "Reflect on today's sessions", body: pend.length + " sessions aren't reflected yet.", url: enc("reflect:" + encodeURIComponent(pend[0].id)) };
+  return { title: "All caught up", body: todays.length ? "Today's reflections are done. See you tomorrow." : "No session today, so nothing to reflect on.", url: enc("home") };
+}
+
 self.addEventListener("push", (event) => {
   let data = { title: "ProCoach OS", body: "You have a new notification.", url: "./app.html" };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch (e) {}
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
+  event.waitUntil((async () => {
+    if (data.nudge) {
+      try {
+        const snap = await nudgeRead();
+        const t = snap && snap.v === 1 && Array.isArray(snap.s) ? nudgeText(data.nudge, snap) : null;
+        if (t) { data.title = t.title; data.body = t.body; data.url = t.url; }
+      } catch (e) {}
+    }
+    await self.registration.showNotification(data.title, {
       body: data.body,
       icon: "icon-192.png",
       badge: "icon-192.png",
-      data: { url: data.url || "./app.html" },
-    })
-  );
+      tag: data.nudge ? "pcos-nudge-" + data.nudge : undefined,
+      data: { url: data.url || "./app.html", nudge: !!data.nudge },
+    });
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = new URL(event.notification.data?.url || "./app.html", self.location.origin).href;
+  const nd = event.notification.data || {};
+  const targetUrl = new URL(nd.url || "./app.html", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       // Prefer focusing an already-open tab over opening a duplicate one.
       for (const client of clients) {
         if (client.url.includes("app.html") && "focus" in client) {
+          if (nd.nudge) {
+            // Daily nudge: tell the open app where to go instead of reloading it.
+            client.postMessage({ type: "nudge", hash: targetUrl.split("#nudge=")[1] || "home" });
+            return client.focus();
+          }
           client.navigate(targetUrl);
           return client.focus();
         }
