@@ -77,6 +77,14 @@ html.hc .card,html.hc .btn,html.hc .chip,html.hc select,html.hc input,html.hc te
 .tcBody{padding:0 12px 12px}
 body.tcOpen .vwrap{position:sticky;top:58px;z-index:4}body.tcOpen .vwrap video{max-height:30vh}
 .trOv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vwrap.tracing{cursor:crosshair;touch-action:none;outline:2px solid var(--g)}
+#mlq{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:14px;box-sizing:border-box}
+.mlRow{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;min-height:56px}.mlRow:last-child{border-bottom:0}
+.mlRow img{width:64px;height:40px;object-fit:cover;border-radius:6px;background:#000;flex:none}.mlRow.on{background:#0a2a22}
+.mlGrp{display:flex;align-items:center;gap:8px;padding:12px;font-weight:700;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:8px;cursor:pointer;min-height:46px}
+.mlGrp.open{border-radius:12px 12px 0 0}.mlGrp .cnt{margin-left:auto;font-weight:600;font-size:12px;color:var(--muted)}.mlGrp .ch{width:14px;display:inline-block;color:var(--muted)}
+.mlBox{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;overflow:hidden;background:var(--surface)}
+.mlBar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface2);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mlCheck{width:22px;height:22px;border-radius:50%;border:2px solid #4a5b78;flex:none;display:grid;place-items:center;font-size:13px;color:#05241a;font-weight:800}.mlRow.on .mlCheck{background:var(--g);border-color:var(--g)}
 </style>
 <script>
 function isPremiumUser(){try{var raw=JSON.parse(localStorage.getItem("coachbook_license"));if(raw&&(raw.status==="premium"||raw.status==="trial"))return true}catch(e){}return false}
@@ -271,13 +279,14 @@ function renderHome(app){
    '<label class="vlabelOther" style="display:none">Name</label><input type="text" id="plOther" placeholder="Player name" style="display:none" oninput="S.player=this.value.trim()">'+
    '<div style="margin-top:12px"><label class="btn primary full" style="text-align:center;margin:0;cursor:pointer">🎬 Choose video<input type="file" accept="video/*" style="display:none" onchange="openClip(this)"></label></div>'+
    '<button class="btn full" style="margin-top:10px" onclick="setView(\'comparePick\')">⇆ Compare two clips</button><div class="tip">Film side-on for drives and cuts, front-on for bowling actions, with the camera still and the player in full view. Angles you measure are on-screen angles, not exact body angles.</div></div>'+
-   clipReviewsHtml()+'<div class="row" style="margin:6px 0 8px"><b class="grow">Saved moments'+(S.player&&S.player!=="__other"?' — '+esc(S.player):'')+'</b><span class="muted small">'+mine.length+' · '+fmtB(mb)+' total</span></div>'+
-   (mine.length?'<div class="grid">'+mine.map(function(m){return '<div class="mom" onclick="openMoment(\''+m.id+'\')"><img src="'+thumbSrc(m)+'" alt=""><div><b>'+esc(m.player)+'</b><br><span class="muted">'+fmtDate(m.date)+' · '+fmtB(momBytes(m))+'</span></div></div>'}).join("")+'</div>':'<div class="card muted">No saved moments yet. Choose a video, freeze a frame, draw, and save.</div>')+
+   clipReviewsHtml()+'<div class="row" style="margin:6px 0 8px"><b class="grow">Saved moments'+(S.player&&S.player!=="__other"?' — '+esc(S.player):'')+'</b><span class="muted small">'+mine.length+' moments · '+fmtB(mb)+' total</span></div>'+
+   (mine.length?'<div class="card" style="padding:10px"><input type="search" id="mlq" placeholder="Search notes, skills…" value="'+esc(S.ml.q)+'" oninput="mlSearch(this.value)"><div class="chips" id="mlChips" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><span class="muted small grow" id="mlCount"></span><button class="btn sm" id="mlSelBtn" onclick="mlSelect()">Select</button></div></div><div id="mlList"></div><div id="mlSpace"></div>':'<div class="card muted">No saved moments yet. Choose a video, freeze a frame, draw, and save.</div>')+
    '<div class="card" style="margin-top:14px"><b>Storage</b><div class="muted small" style="margin:4px 0 8px">Each saved moment is a small compressed image plus the drawing instructions — the video itself is never stored. Lower quality keeps your phone light.</div>'+
    '<label style="margin-top:0">Frame quality for new saves</label><select onchange="try{localStorage.setItem(\'video_quality\',this.value)}catch(e){}">'+Object.keys(QUAL).map(function(k){return '<option value="'+k+'"'+(qualKey()===k?' selected':'')+'>'+QUAL[k].label+'</option>'}).join("")+'</select>'+
    '<button class="btn full" style="margin-top:10px" onclick="compressAll()">Compress saved moments to this quality</button><div class="muted small" id="cmpMsg" style="margin-top:6px"></div></div>'+
    '<div class="row" style="margin-top:14px"><button class="btn sm" onclick="exportAll()">Export moments (.json)</button><label class="btn sm" style="cursor:pointer;margin:0">Import<input type="file" accept="application/json" style="display:none" onchange="importAll(this)"></label></div>'+
    '</main>';
+  mlPaint();
   if(S.player==="__other"||(S.player&&!players.some(function(p){return p.name===S.player}))){var o=document.getElementById("plOther");o.style.display="";document.querySelector(".vlabelOther").style.display="";if(S.player!=="__other")o.value=S.player}
 }
 function pickPlayer(v){
@@ -586,11 +595,11 @@ function shareMoment(){
   });
 }
 /* shrink everything already saved: drops stored composites, re-encodes at the chosen quality, builds small thumbnails */
-function compressAll(){
-  var list=S.moments.slice(),msg=document.getElementById("cmpMsg"),before=0,after=0,i=0;
+function compressAll(only){
+  var list=(only||S.moments).slice(),mid=only?"mlMsg":"cmpMsg",msg=document.getElementById(mid),before=0,after=0,i=0;
   if(!list.length){if(msg)msg.textContent="Nothing saved yet.";return}
   function next(){
-    if(i>=list.length){refresh().then(function(){render();var m2=document.getElementById("cmpMsg");if(m2)m2.textContent="Done: "+fmtB(before)+" → "+fmtB(after)+".";});return}
+    if(i>=list.length){refresh().then(function(){render();var m2=document.getElementById(mid);if(m2)m2.textContent="Done: "+fmtB(before)+" → "+fmtB(after)+".";});return}
     var m=Object.assign({},list[i++]);if(msg)msg.textContent="Compressing "+i+" of "+list.length+"…";
     before+=momBytes(m);
     imgOf(asBlob(m.base)).then(function(img){return makeBase(img).then(function(nb){var keep=asBlob(m.base);m.base=nb.size<keep.size?nb:keep;return composite(m.base,m.shapes||[],.7)})})
@@ -904,6 +913,72 @@ function tcSave(){
   try{localStorage.setItem(TC_KEY,JSON.stringify(list))}catch(e){S.tc.msg="Couldn't save. Your device may be low on space.";tcPaint();return}
   S.tc.data={};S.tc.cn="";S.tc.msg="Saved "+n+" component"+(n>1?"s":"")+" for "+S.player+". In ProCoach OS, open an assessment for this player, tap Technique, and you'll be offered to add them.";tcPaint();
 }
+
+/* ---------- saved moments list: filters, time groups, compact rows, select mode ---------- */
+S.ml={q:"",chip:"all",sel:false,ids:{},open:{},more:{}};
+var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function mlDisc(m){var x=String((m.tags&&m.tags[0]?m.tags[0].split(" / ")[0]:"")||m.techDisc||m.phaseDep||"");if(/bat/i.test(x))return"Batting";if(/bowl/i.test(x))return"Bowling";if(/keep|wicket/i.test(x))return"Keeping";if(/field/i.test(x))return"Fielding";return""}
+function mlIsCheck(m){return !!(m.techComp&&!m.pair&&!(m.shapes&&m.shapes.length)&&!(m.comment&&m.comment.trim())&&!(m.tags&&m.tags.length))}
+function mlTime(t){t=Math.max(0,t||0);var mm=Math.floor(t/60),s=(t%60).toFixed(1);return mm+":"+(s<10?"0":"")+s}
+function mlTitle(m){if(m.pair)return"Before & after";var s=shortTags(m);if(s)return s;if(m.techComp)return m.techComp;if(m.phase)return m.phase;if((m.shapes||[]).some(function(x){return x.t==="path"}))return"Path trace";return"Frame at "+mlTime(m.timeSec)}
+function mlFiltered(){
+  var q=(S.ml.q||"").toLowerCase().trim(),c=S.ml.chip;
+  return S.moments.filter(function(m){
+    if(S.player&&m.player!==S.player)return false;
+    if(c==="reports"&&!m.report)return false;if(c==="pairs"&&!m.pair)return false;
+    if((c==="Batting"||c==="Bowling"||c==="Keeping"||c==="Fielding")&&mlDisc(m)!==c)return false;
+    if(q){var h=[m.player,m.comment,(m.tags||[]).join(" "),m.phase,m.techComp,m.clipName,m.pair?"before after pair":""].join(" ").toLowerCase();if(h.indexOf(q)<0)return false}
+    return true});
+}
+function mlGroups(items){
+  var td=todayStr(),cy=td.slice(0,4),cm=td.slice(0,7),map={},order=[],chk=[];
+  items.forEach(function(m){
+    if(mlIsCheck(m)){chk.push(m);return}
+    var days=(Date.parse(td)-Date.parse(m.date||td))/864e5,k,label;
+    if(days<=6){k="wk";label="This week"}
+    else{k=String(m.date||td).slice(0,7);var mo=MONTHS[(+k.slice(5,7))-1]||k;label=k===cm?"Earlier in "+mo:(k.slice(0,4)===cy?mo:mo+" "+k.slice(0,4))}
+    if(!map[k]){map[k]={k:k,label:label,items:[]};order.push(k)}map[k].items.push(m)});
+  var out=order.map(function(k){return map[k]});
+  if(chk.length)out.push({k:"chk",label:"Frames from technique checks",items:chk,dashed:true});
+  return out;
+}
+function mlSearch(v){S.ml.q=v;mlPaint()}
+function mlChip(c){S.ml.chip=c;mlPaint()}
+function mlToggle(k){var o=S.ml.open[k];var g=mlGroups(mlFiltered()).filter(function(x){return x.k===k})[0];var cur=o!==undefined?o:((S.ml.q||S.ml.chip!=="all")||k==="wk");S.ml.open[k]=!cur;mlPaint()}
+function mlMore(k){S.ml.more[k]=(S.ml.more[k]||40)+40;mlPaint()}
+function mlSelect(){S.ml.sel=!S.ml.sel;if(!S.ml.sel)S.ml.ids={};mlPaint()}
+function mlRow(id){if(S.ml.sel){if(S.ml.ids[id])delete S.ml.ids[id];else S.ml.ids[id]=true;mlPaint()}else openMoment(id)}
+function mlSelGroup(k){var g=mlGroups(mlFiltered()).filter(function(x){return x.k===k})[0];if(!g)return;var all=g.items.every(function(m){return S.ml.ids[m.id]});g.items.forEach(function(m){if(all)delete S.ml.ids[m.id];else S.ml.ids[m.id]=true});mlPaint()}
+function mlSelIds(){var have={};S.moments.forEach(function(m){have[m.id]=1});return Object.keys(S.ml.ids).filter(function(id){return have[id]})}
+function mlPaint(){
+  var list=document.getElementById("mlList");if(!list)return;
+  var M=S.ml,items=mlFiltered(),groups=mlGroups(items),filtering=!!(M.q||M.chip!=="all");
+  var chips=[["all","All"],["Batting","Batting"],["Bowling","Bowling"],["Keeping","Keeping"],["Fielding","Fielding"],["reports","★ Reports"],["pairs","Pairs"]];
+  document.getElementById("mlChips").innerHTML=chips.map(function(c){return '<button class="chip'+(M.chip===c[0]?" on":"")+'" onclick="mlChip(\''+c[0]+'\')">'+c[1]+'</button>'}).join("");
+  document.getElementById("mlCount").textContent=filtering?items.length+" match":items.length+" moments";
+  var sb=document.getElementById("mlSelBtn");if(sb){sb.textContent=M.sel?"Done":"Select";sb.className="btn sm"+(M.sel?" primary":"")}
+  list.innerHTML=groups.length?groups.map(function(g){
+    var open=M.open[g.k]!==undefined?M.open[g.k]:(filtering||g.k==="wk"),n=M.more[g.k]||40,h='<div class="mlGrp'+(open?' open':'')+'" style="'+(g.dashed?'border-style:dashed;':'')+'" onclick="mlToggle(\''+g.k+'\')"><span class="ch">'+(open?'▾':'▸')+'</span><span>'+esc(g.label)+'</span>'+(M.sel&&open?'<button class="btn sm" style="margin-left:auto" onclick="event.stopPropagation();mlSelGroup(\''+g.k+'\')">Select all</button>':'<span class="cnt">'+g.items.length+'</span>')+'</div>';
+    if(open){h+='<div class="mlBox">'+g.items.slice(0,n).map(function(m){
+      var on=!!M.ids[m.id],kind=m.pair?"Before & after":((m.shapes||[]).some(function(x){return x.t==="path"})?"Path trace":(mlDisc(m)||"")),sub=fmtDate(m.date)+(kind?" · "+kind:"")+(S.player?"":" · "+m.player);
+      return '<div class="mlRow'+(on?' on':'')+'" onclick="mlRow(\''+m.id+'\')">'+(M.sel?'<span class="mlCheck">'+(on?'✓':'')+'</span>':'')+'<img loading="lazy" src="'+thumbSrc(m)+'" alt=""><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">'+esc(mlTitle(m))+(m.report?' <span style="color:var(--gold)">★</span>':'')+'</div><div class="muted small">'+esc(sub)+'</div></div></div>'}).join("");
+      if(g.items.length>n)h+='<div style="padding:10px"><button class="btn sm full" onclick="mlMore(\''+g.k+'\')">Show '+Math.min(40,g.items.length-n)+' more ('+(g.items.length-n)+' left)</button></div>';
+      h+='</div>'}
+    return h}).join(""):'<div class="card muted" style="margin-top:8px">Nothing matches. Clear the search or choose All.</div>';
+  var sp=document.getElementById("mlSpace"),ids=mlSelIds(),bar=document.getElementById("mlBar");
+  if(M.sel){
+    if(!bar){bar=document.createElement("div");bar.id="mlBar";bar.className="mlBar";document.body.appendChild(bar)}
+    bar.innerHTML='<span class="muted small grow" id="mlMsg">'+ids.length+' selected</span><button class="btn sm danger" onclick="mlDelete()"'+(ids.length?'':' disabled')+'>Delete'+(ids.length?' '+ids.length:'')+'</button><button class="btn sm" onclick="mlCompress()"'+(ids.length?'':' disabled')+'>Compress</button><button class="btn sm primary" onclick="mlReports()"'+(ids.length?'':' disabled')+'>Add to reports</button>';
+    if(sp)sp.style.height="90px";
+  }else{if(bar)bar.remove();if(sp)sp.style.height="0"}
+}
+function mlGet(){var ids=mlSelIds();return S.moments.filter(function(m){return ids.indexOf(m.id)>=0})}
+function mlDelete(){var l=mlGet();if(!l.length)return;if(!confirm("Delete "+l.length+" saved moment"+(l.length>1?"s":"")+"? This can't be undone."))return;
+  var p=Promise.resolve();l.forEach(function(m){p=p.then(function(){return dbDel(m.id)})});
+  p.then(refresh).then(function(){S.ml.ids={};render()}).catch(function(e){alert("Couldn't delete: "+(e&&e.message||e))})}
+function mlReports(){var l=mlGet();if(!l.length)return;var p=Promise.resolve();l.forEach(function(m){p=p.then(function(){return dbPut(Object.assign({},m,{report:true,edited:new Date().toISOString()}))})});
+  p.then(refresh).then(function(){S.ml.ids={};render()}).catch(function(e){alert("Couldn't update: "+(e&&e.message||e))})}
+function mlCompress(){var l=mlGet();if(!l.length)return;compressAll(l)}
 
 /* ---------- boot ---------- */
 (function(){

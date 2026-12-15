@@ -1837,15 +1837,51 @@ const vmPairsHtml=p=>VMPAIRS[p.id]||"";
 const _vmPPR=playerProfileReport,_vmPSR=parentSummaryReport;
 playerProfileReport=function(id){let p=db.players.find(x=>x.id===id);if(!p)return;vmPrep(p).catch(()=>{VMPAIRS[p.id]=""}).then(()=>_vmPPR(id))};
 parentSummaryReport=function(id){let p=db.players.find(x=>x.id===id);if(!p)return;vmPrep(p).catch(()=>{VMPAIRS[p.id]=""}).then(()=>_vmPSR(id))};
+// Frame picker for a reflection. It only offers frames of the people who were actually there: the linked session's attendees,
+// or the linked match's players. With nothing linked it shows no frames until you choose a player.
+function reflScope(){
+ let type=(document.getElementById("reflectionTypeInput")||{}).value,names=[],on=false,label="";
+ if(type==="match"){
+  let m=db.matches.find(x=>x.id===(document.getElementById("reflectionMatchSelect")||{}).value);
+  if(m){on=true;names=[...(m.battingReview||[]),...(m.bowlingReview||[])].map(r=>r&&r.name).filter(Boolean);
+   if(!names.length)names=activePlayers().filter(q=>q.team&&q.team===m.team).map(q=>q.name);label="This match's players"}
+ }else{
+  let ss=db.sessions.find(x=>x.id===(document.getElementById("reflectionSessionSelect")||{}).value);
+  if(ss){on=true;names=Array.isArray(ss.attendees)?ss.attendees.slice():[];
+   if(!names.length)names=activePlayers().filter(q=>q.team&&q.team===ss.squad).map(q=>q.name);label="This session's players"}
+ }
+ return{names,on,label:on?`${label} (${names.length})`:""};
+}
 async function vmReflInit(){
  let box=document.getElementById("reflMoments");if(!box)return;
- let all=(await vmAll()).sort(vmByNew);
- if(!all.length){box.textContent="No saved video frames yet — save some in Video Review Studio first.";return}
- let sel=new Set((document.getElementById("reflMomIds").value||"").split(",").filter(Boolean));
- let list=all.slice(0,30);all.forEach(m=>{if(sel.has(m.id)&&!list.includes(m))list.push(m)});
- box.innerHTML=`<div class="vmGrid">${list.map(m=>`<div class="vmCell${sel.has(m.id)?" on":""}" data-id="${m.id}" onclick="vmReflToggle(this)"><img src="${vmSrc(m.thumb||m.base)}" alt=""><span>${esc(m.player)} · ${esc(fmtDate(m.date))}</span></div>`).join("")}</div>`;
+ window._rfAll=(await vmAll()).sort(vmByNew);
+ window._rfSel=new Set((document.getElementById("reflMomIds").value||"").split(",").filter(Boolean));
+ window._rf={who:"scope",d14:false,n:12};
+ vmReflPaint();
 }
-function vmReflToggle(el){el.classList.toggle("on");document.getElementById("reflMomIds").value=[...document.querySelectorAll("#reflMoments .vmCell.on")].map(c=>c.dataset.id).join(",")}
+function vmReflPaint(){
+ let box=document.getElementById("reflMoments");if(!box||!window._rfAll)return;
+ let all=window._rfAll,sel=window._rfSel,st=window._rf,sc=reflScope();
+ box.className="";
+ if(!all.length){box.className="muted small";box.textContent="No saved video frames yet — save some in Video Review Studio first.";return}
+ if(st.who==="scope"&&!sc.on)st.who="";
+ if(sc.on&&!st.who&&!st.picked)st.who="scope";
+ let people=[...new Set(all.map(m=>m.player).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ let pool=st.who==="scope"?all.filter(m=>sc.names.some(n=>sameName(n,m.player))):(st.who?all.filter(m=>m.player===st.who):[]);
+ if(st.d14){let cut=localISO(new Date(Date.now()-14*864e5));pool=pool.filter(m=>(m.date||"")>=cut)}
+ let shown=pool.slice(0,st.n),chosen=all.filter(m=>sel.has(m.id));
+ let tray=chosen.length?`<div class="muted small" style="margin-bottom:4px">${chosen.length} attached</div><div class="vmThumbs" style="margin:0 0 10px">${chosen.map(m=>`<span style="position:relative;display:inline-block"><img src="${vmSrc(m.thumb||m.base)}" alt="" title="${esc(m.player)} · ${esc(fmtDate(m.date))}"><button type="button" class="x" style="position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1;padding:0" onclick="vmReflToggleId('${m.id}')" aria-label="Remove">×</button></span>`).join("")}</div>`:"";
+ let opts=(sc.on?`<option value="scope"${st.who==="scope"?" selected":""}>${esc(sc.label)}</option>`:"")+`<option value=""${!st.who?" selected":""}>Choose a player…</option>`+people.map(n=>`<option value="${esc(n)}"${st.who===n?" selected":""}>${esc(n)}</option>`).join("");
+ let hint=!st.who?`<div class="muted small" style="margin:8px 0">${sc.on?"Choose which frames to show.":"Link a session or match above, or choose a player, to see their frames."}</div>`:"";
+ let grid=shown.length?`<div class="vmGrid" style="margin-top:8px">${shown.map(m=>`<div class="vmCell${sel.has(m.id)?" on":""}" data-id="${m.id}" onclick="vmReflToggle(this)"><img src="${vmSrc(m.thumb||m.base)}" alt=""><span>${esc(m.player)} · ${esc(fmtDate(m.date))}</span></div>`).join("")}</div>`:(st.who?`<div class="muted small" style="margin:8px 0">No saved frames${st.d14?" in the last 14 days":""} for this selection.</div>`:"");
+ let more=pool.length>shown.length?`<button type="button" class="btn secondary sm" style="margin-top:8px" onclick="vmReflMore()">Show ${Math.min(12,pool.length-shown.length)} more (${pool.length-shown.length} left)</button>`:"";
+ box.innerHTML=`${tray}<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select style="flex:1;min-width:150px" onchange="vmReflWho(this.value)">${opts}</select><button type="button" class="btn ${st.d14?"primary":"secondary"} sm" onclick="vmReflD14()">Last 14 days</button></div>${hint}${grid}${more}`;
+}
+function vmReflWho(v){window._rf.who=v;window._rf.picked=true;window._rf.n=12;vmReflPaint()}
+function vmReflD14(){window._rf.d14=!window._rf.d14;window._rf.n=12;vmReflPaint()}
+function vmReflMore(){window._rf.n+=12;vmReflPaint()}
+function vmReflToggleId(id){let q=window._rfSel;if(q.has(id))q.delete(id);else q.add(id);document.getElementById("reflMomIds").value=[...q].join(",");vmReflPaint()}
+function vmReflToggle(el){vmReflToggleId(el.dataset.id)}
 async function vmFillThumbs(){
  let boxes=[...document.querySelectorAll(".vmThumbs")];if(!boxes.length)return;let all=await vmAll();
  boxes.forEach(b=>{let ids=(b.dataset.ids||"").split(",").filter(Boolean);b.innerHTML=ids.map(id=>all.find(m=>m.id===id)).filter(Boolean).map(m=>`<img src="${vmSrc(m.thumb||m.base)}" alt="" data-m="${m.id}" onclick="vmStudio(this)" title="${esc(m.player)}">`).join("")});
@@ -3832,9 +3868,11 @@ function setReflectionType(type){
  if(takeSess){takeSess.style.display=type==="match"?"none":"";if(type==="match")takeSess.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.checked=false)}
  if(takeMatch){takeMatch.style.display=type==="match"?"":"none";if(type!=="match")takeMatch.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.checked=false)}
  initReflectionSectionCounts();
+ vmReflPaint();
 }
 function onReflectionSessionPick(sel){
  renderReflectionObjectiveRatings(sel.value);
+ vmReflPaint();
  if(!sel.value)return;
  let s=db.sessions.find(x=>x.id===sel.value);if(!s)return;
  let labelEl=document.getElementById("reflectionSessionLabel");
@@ -3844,6 +3882,7 @@ function onReflectionSessionPick(sel){
  if(dateEl&&s.date)dateEl.value=s.date;
 }
 function onReflectionMatchPick(sel){
+ vmReflPaint();
  if(!sel.value)return;
  let m=db.matches.find(x=>x.id===sel.value);if(!m)return;
  let labelEl=document.getElementById("reflectionSessionLabel");
