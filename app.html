@@ -567,7 +567,8 @@ html.hc .lkKey{border:2px solid var(--ink)}
 .hcRow{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .nTog{flex:none;width:46px;height:27px;border-radius:99px;background:var(--line);position:relative;border:0;padding:0;cursor:pointer}.nTog i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .15s}.nTog.on{background:var(--g)}.nTog.on i{left:22px}
 .nRow{display:flex;align-items:center;gap:12px;justify-content:space-between}.nTime{font:inherit;font-size:22px;font-weight:700;color:inherit;background:transparent;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:8px;color-scheme:dark light}
-.nDays{display:flex;gap:6px;justify-content:space-between;margin-top:10px}.nDay{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface2,transparent);color:inherit;font-weight:700;font-size:12px;cursor:pointer;padding:0}.nDay.on{background:var(--g);border-color:var(--g);color:#05241a}
+.nDays{display:flex;gap:6px;justify-content:space-between;margin-top:10px}.nDay{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface2,transparent);color:inherit;font-weight:700;font-size:12px;cursor:pointer;padding:0}.reflSegs{display:flex;gap:6px}.reflSeg{flex:1;padding:10px 4px;border-radius:10px;border:1px solid var(--line);background:var(--surface2,transparent);color:inherit;font:inherit;font-weight:700;font-size:13px;cursor:pointer}.reflSeg.on{background:var(--g);border-color:var(--g);color:#05241a}
+.nDay.on{background:var(--g);border-color:var(--g);color:#05241a}
 
 .btn.sm{padding:6px 10px;font-size:var(--fs-1)}
 .techTabs{display:flex;gap:8px;margin:14px 0 6px}.techTabs .btn{flex:1;margin:0}
@@ -2991,7 +2992,7 @@ function nextFocusReminderHtml(s,type){
  if(type==="player"){let p=db.players.find(x=>x.id===s.sessionPlayerId)||activePlayers()[0];pl=p?p.name:""}
  return nextFocusCardsHtml(nextFocusFor(type,team,pl),type==="team"?team:"")}
 function nextFocusCardsHtml(n,team){
- let d=latestDebriefFor(team),h="";
+ let d=latestDebriefFor(team),h=reflFocusCardHtml();
  if(n)h+=`<div class="card" style="border-left:4px solid var(--g)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b>Next focus from your last report</b> <span class="muted" style="font-size:12px">· saved ${esc(fmtDate(n.date))}</span></div>${n._key?`<button type="button" class="btn secondary" style="padding:4px 10px;flex:0 0 auto" onclick="sessionDismissNextFocus(${esc(JSON.stringify(n._key)).replace(/"/g,"&quot;")})">Dismiss</button>`:""}</div><div style="margin-top:4px;white-space:pre-line">${esc(n.text)}</div></div>`;
  if(d)h+=`<div class="card" style="border-left:4px solid var(--g);margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b>Follow-up from the ${esc(fmtDate(d.date))} debrief</b><button type="button" class="btn secondary" style="padding:4px 10px;flex:0 0 auto" onclick="sessionDismissDebrief(${esc(JSON.stringify(d.id)).replace(/"/g,"&quot;")})">Dismiss</button></div>${d.debriefActions?`<div style="margin-top:4px;white-space:pre-line">${esc(d.debriefActions)}</div>`:""}${d.debriefNiggles?`<div class="muted" style="margin-top:4px;white-space:pre-line">Concerns: ${esc(d.debriefNiggles)}</div>`:""}</div>`;
  return h}
@@ -3793,14 +3794,84 @@ function reflections(){
  document.getElementById("reflections").innerHTML=head("Self Reflections","Turn experience into deliberate coaching improvement — from practice sessions and matches alike.")
  +`<button class="btn primary" onclick="newReflection()">+ New Reflection</button>
  ${filterBarHtml("reflections",`<input id="reflectionSearch" value="${esc(reflectionQuery)}" oninput="reflectionQuery=this.value;reflections()" onfocus="reflectionSearchFocused=true" onblur="reflectionSearchFocused=false" placeholder="Search reflections...">`,`<label>Type<select onchange="reflectionTypeFilter=this.value;reflections()"><option value="">All</option><option value="session" ${reflectionTypeFilter==="session"?"selected":""}>Practice Session</option><option value="match" ${reflectionTypeFilter==="match"?"selected":""}>Match</option></select></label>`,reflectionTypeFilter?1:0)}
+ ${reflFollowTallyHtml()}
  <h2 class="section">Reflection history (${list.length})</h2>
  <div class="card">${list.length?list.map(x=>`<div class="item"><div><b>${esc(fmtDate(x.date))} · ${esc(x.session||"Reflection")}</b> <span class="tag">${x.type==="match"?"Match":"Session"}</span>${x.debriefMode?`<span class="tag">Debrief</span>`:""}<div class="muted">Rating ${esc(x.rating)}/10</div><small>${esc(x.debriefMode?debriefSummaryText(x):reflectionWentWellText(x))}</small>${x.momentIds&&x.momentIds.length?`<div class="vmThumbs" data-ids="${esc(x.momentIds.join(","))}"></div>`:""}</div><div class="toolbar"><button class="btn secondary iconBtn" title="Edit" onclick="editReflection('${x.id}')">${icon("edit",17)}</button><button class="btn danger iconBtn" title="Delete" onclick="delReflection('${x.id}')">${icon("trash",17)}</button></div></div>`).join(""):(db.reflections.length?empty("No reflections match your filters."):emptyRich("No reflections yet","A two-minute note after each session or match is how coaches improve fastest.","+ New Reflection","newReflection()"))}</div>
  ${recurringThemesCardHtml()}`;
  vmFillThumbs();
  let sEl=document.getElementById("reflectionSearch");if(sEl&&reflectionSearchFocused){sEl.focus();const v=sEl.value;sEl.setSelectionRange(v.length,v.length)}
 }
+/* ===== Next focus follow-through ===== */
+// A reflection's "next focus" comes back: at the top of the next reflection of the same kind
+// (Done / Partly / Not yet), as a card on the next session plan, and as a tally on the Reflections page.
+const FOCUS_LABEL={done:"Done",partly:"Partly done",not:"Not yet done"};
+function reflHasFocus(r){return (r.nextFocusThemes||[]).length>0||!!String(r.next||"").trim()}
+function reflFocusPrev(type,beforeDate,exceptId){
+ type=type==="match"?"match":"session";
+ return db.reflections.map((r,i)=>({r,i})).filter(o=>o.r.id!==exceptId&&(o.r.type==="match"?"match":"session")===type&&reflHasFocus(o.r)&&(!beforeDate||String(o.r.date||"")<=beforeDate))
+  .sort((p,q)=>String(q.r.date||"").localeCompare(String(p.r.date||""))||q.i-p.i)[0]?.r||null;
+}
+function reflFollowHtml(type,x){
+ x=x||{};let fu=x.followUp||null;
+ let prev=(fu&&db.reflections.find(r=>r.id===fu.ofId))||reflFocusPrev(type,x.date||today(),x.id);
+ if(!prev)return "";
+ let own=fu&&fu.ofId===prev.id,st=own?fu.status:"",note=own?(fu.note||""):"";
+ let seg=(k,l)=>`<button type="button" class="reflSeg ${st===k?"on":""}" data-k="${k}" onclick="reflFollowPick('${k}')">${l}</button>`;
+ return `<div class="card" style="border-left:4px solid var(--g)">
+  <div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g2)">From your last ${prev.type==="match"?"match":"session"} reflection · ${esc(fmtDate(prev.date))}</div>
+  <b style="display:block;margin:6px 0 4px">Next focus</b>
+  <div>${(prev.nextFocusThemes||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}</div>
+  ${String(prev.next||"").trim()?`<div style="margin-top:4px;white-space:pre-line">${esc(prev.next)}</div>`:""}
+  ${(prev.takeawayThemes||[]).length?`<div class="muted" style="font-size:var(--fs-3);margin-top:4px">Takeaway then: ${esc(prev.takeawayThemes.join(", "))}</div>`:""}
+  <b style="display:block;margin:10px 0 6px">Did you work on it?</b>
+  <input type="hidden" name="followOf" value="${esc(prev.id)}"><input type="hidden" name="followStatus" id="reflFollowStatus" value="${esc(st)}">
+  <div class="reflSegs">${seg("done","Done")}${seg("partly","Partly")}${seg("not","Not yet")}</div>
+  <input name="followNote" placeholder="What got in the way? (optional)" value="${esc(note)}" style="margin-top:8px"></div>`;
+}
+function reflFollowPick(k){
+ let h=document.getElementById("reflFollowStatus");if(!h)return;
+ let same=h.value===k;h.value=same?"":k;
+ document.querySelectorAll(".reflSeg").forEach(b=>b.classList.toggle("on",!same&&b.dataset.k===k));
+}
+function reflFollowPaint(type){
+ let w=document.getElementById("reflFollowWrap");if(!w)return;
+ let x=window._reflFormX||{},same=(x.type==="match"?"match":"session")===(type==="match"?"match":"session");
+ w.innerHTML=reflFollowHtml(type,same?x:{id:x.id,date:x.date});
+}
+function reflFocusCardHtml(){
+ if(editingSessionId)return "";
+ let r=reflFocusPrev("session","","");if(!r)return "";
+ let dm=(db.settings&&db.settings.reflFocusDismissed)||{};if(dm[r.id])return "";
+ let fu=r.followUp&&FOCUS_LABEL[r.followUp.status];
+ return `<div class="card" style="border-left:4px solid var(--gold)"><div><b>Your next focus</b> <span class="muted" style="font-size:12px">· from your ${esc(fmtDate(r.date))} reflection</span></div>
+  <div style="margin-top:6px">${(r.nextFocusThemes||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}</div>
+  ${String(r.next||"").trim()?`<div style="margin-top:4px;white-space:pre-line">${esc(r.next)}</div>`:""}
+  ${fu?`<div class="muted" style="font-size:12px;margin-top:4px">Last time: ${fu}</div>`:""}
+  <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn secondary" style="flex:1" onclick="reflFocusAdd('${esc(r.id)}',this)">Add to objective</button><button type="button" class="btn secondary" style="flex:0 0 auto" onclick="reflFocusDismiss('${esc(r.id)}')">Dismiss</button></div></div>`;
+}
+function reflFocusAdd(id,btn){
+ let r=db.reflections.find(x=>x.id===id),t=document.querySelector('textarea[name="objectives"]');if(!r||!t)return;
+ let line="Focus: "+[(r.nextFocusThemes||[]).join(", "),String(r.next||"").trim().split("\n")[0]].filter(Boolean).join(" — ");
+ if(!t.value.includes(line))t.value=(t.value.trim()?t.value.replace(/\s+$/,"")+"\n":"")+line;
+ if(btn){btn.textContent="Added";btn.disabled=true}
+}
+function reflFocusDismiss(id){db.settings=db.settings||{};db.settings.reflFocusDismissed=db.settings.reflFocusDismissed||{};db.settings.reflFocusDismissed[id]=true;persistQuiet();sessionNextFocusRefresh()}
+function reflFollowTallyHtml(){
+ let ans=db.reflections.map((r,i)=>({r,i})).filter(o=>o.r.followUp&&FOCUS_LABEL[o.r.followUp.status]).sort((p,q)=>String(q.r.date||"").localeCompare(String(p.r.date||""))||q.i-p.i).slice(0,8).map(o=>o.r);
+ if(ans.length<2)return "";
+ let c={done:0,partly:0,not:0};ans.forEach(r=>c[r.followUp.status]++);
+ let n=ans.length,w=k=>Math.round(c[k]/n*100);
+ let foc=db.reflections.map((r,i)=>({r,i})).filter(o=>(o.r.nextFocusThemes||[]).length).sort((p,q)=>String(q.r.date||"").localeCompare(String(p.r.date||""))||q.i-p.i).slice(0,8).map(o=>o.r);
+ let stat={};
+ foc.forEach(r=>(r.nextFocusThemes||[]).forEach(t=>{let s=stat[t]=stat[t]||{n:0,d:0};s.n++;let a=db.reflections.find(q=>q.followUp&&q.followUp.ofId===r.id);if(a&&a.followUp.status==="done")s.d++}));
+ let top=Object.entries(stat).filter(([t,s])=>s.n>=3&&s.d*2<s.n).sort((p,q)=>q[1].n-p[1].n)[0];
+ return `<div class="card" id="reflTally"><b>Follow-through on next focus</b> <span class="muted" style="font-size:12px">· last ${n} answered</span>
+  <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:8px 0 6px"><i style="width:${w("done")}%;background:#10b981"></i><i style="width:${w("partly")}%;background:#e0a526"></i><i style="width:${w("not")}%;background:#e5534b"></i></div>
+  <div class="muted" style="font-size:var(--fs-3)">Done ${c.done} · Partly ${c.partly} · Not yet ${c.not}</div>
+  ${top?`<div class="muted" style="margin-top:8px;border-top:1px dashed var(--line);padding-top:8px">${esc(top[0])} has been your focus ${top[1].n} times and marked Done ${top[1].d===1?"once":top[1].d+" times"}. Worth a different approach?</div>`:""}</div>`;
+}
 function reflectionFormHtml(x,mode){
- x=x||{};setTimeout(vmReflInit,0);
+ x=x||{};window._reflFormX=x;setTimeout(vmReflInit,0);
  let type=x.type==="match"?"match":"session";
  let recentSessions=activeSessions().slice().sort((a,b)=>sessionDateTimeKey(b).localeCompare(sessionDateTimeKey(a))).slice(0,60);
  let recentMatches=db.matches.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,60);
@@ -3823,6 +3894,7 @@ function reflectionFormHtml(x,mode){
   ${ratingSelectRow("playerManagement","Player management / rotation calls (out of 10)",x.playerManagement)}
  </div>
  ${debriefBlockHtml(x)}
+ <div class="full" id="reflFollowWrap">${reflFollowHtml(type,x)}</div>
  ${ratingSelectRow("rating","Overall rating (out of 10)",x.rating)}
  <div class="full"><label>Video moments <span class="muted" style="font-weight:400">(optional — tap to attach)</span></label><input type="hidden" name="momentIds" id="reflMomIds" value="${esc((x.momentIds||[]).join(","))}"><div id="reflMoments" class="muted small">Loading…</div></div>
  <div class="full">${formSectionHead("wentWell","What went well?",false)}
@@ -3855,6 +3927,7 @@ function reflectionFormHtml(x,mode){
 // selection could get submitted alongside the visible one. saveReflection()
 // also strips any leftover fields that don't belong to the final chosen type.
 function setReflectionType(type){
+ try{reflFollowPaint(type)}catch(e){}
  {let w=document.getElementById("reflDebriefWrap");if(w){w.style.display=type==="match"?"none":"";if(type==="match"){let c=w.querySelector("input[name=debriefMode]");if(c&&c.checked){c.checked=false;reflToggleDebrief(false)}}}}
  let input=document.getElementById("reflectionTypeInput");if(input)input.value=type;
  let sessBtn=document.getElementById("reflTypeSessionBtn"),matchBtn=document.getElementById("reflTypeMatchBtn");
@@ -3945,6 +4018,9 @@ function saveReflection(e){
  x.wentWellThemes=fd.getAll("wentWellThemes");
  x.takeawayThemes=fd.getAll("takeawayThemes");
  x.nextFocusThemes=fd.getAll("nextFocusThemes");
+ {let fo=x.followOf,fs=x.followStatus,fn=String(x.followNote||"").trim();delete x.followOf;delete x.followStatus;delete x.followNote;
+  let po=fo&&db.reflections.find(r=>r.id===fo);
+  if(po&&FOCUS_LABEL[fs]&&(po.type==="match"?"match":"session")===x.type)x.followUp={ofId:fo,status:fs,note:fn};}
  let objectiveRatings={};
  if(x.type==="session"){
   OBJECTIVE_CATEGORIES.forEach((cat,idx)=>{
