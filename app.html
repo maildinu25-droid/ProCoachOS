@@ -816,12 +816,25 @@ const EMAIL_GATE_API="https://coachbook-email.maildinu25.workers.dev/";
 const SEND_CODE_API="https://coachbook-email.maildinu25.workers.dev/send-code";
 const VERIFY_CODE_API="https://coachbook-email.maildinu25.workers.dev/verify-code";
 const TRIAL_CHECK_API="https://procoachos-dodo.maildinu25.workers.dev/api/trial/check";
+// Where did this person come from? Captured once (first visit wins) from the landing page's
+// utm_source / utm_campaign or the referrer, and sent with the trial check only. Never shown, never shared.
+function srcCapture(){
+ try{
+  if(localStorage.getItem("coachbook_src"))return;
+  let q=new URLSearchParams(location.search),s=(q.get("utm_source")||q.get("src")||"").toLowerCase().trim(),c=(q.get("utm_campaign")||q.get("utm_content")||"").toLowerCase().trim(),v="";
+  if(s)v=s+(c?"/"+c:"");
+  else if(document.referrer){let h=new URL(document.referrer).hostname.replace(/^www\./,"");if(h&&h!==location.hostname)v=h}
+  localStorage.setItem("coachbook_src",(v||"direct").replace(/[^a-z0-9 _.\-\/:]/g,"").slice(0,60));
+ }catch(_){}
+}
+function srcGet(){try{return localStorage.getItem("coachbook_src")||""}catch(_){return""}}
+srcCapture();
 const BOOKING_API="https://procoachos-booking.maildinu25.workers.dev";
 const VAPID_PUBLIC_KEY="BHq_pmj2jPQrZ76WOGKR7ppOCRtBm_NKPkbKJCLJAbuLyxJNf-5YFofvQFrfHYSCspPMR0xaH5kxc8eqRW9FoKY";
 let pendingVerificationEmail="";
 async function checkTrialEmailUsed(email){
  try{
-  let response=await fetch(TRIAL_CHECK_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,deviceId:getDeviceId()})});
+  let response=await fetch(TRIAL_CHECK_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,deviceId:getDeviceId(),source:srcGet()})});
   let result=null;try{result=await response.json()}catch(_){}
   if(response.ok&&result&&typeof result.alreadyUsed==="boolean"){
    return{alreadyUsed:result.alreadyUsed,blocked:!!result.blocked,networkError:false};
