@@ -7897,14 +7897,15 @@ function tpAttack(c){let p=c.o.plan,W=p.bowl||{},use=W.use||[],multi=c.multi;
   +`<div class="tpLab">Roles</div>`+roles+same)}
 function tpUseTog(n){let W=TP.c.o.plan.bowl,u=(W.use||[]).slice(),i=u.indexOf(n);if(i>-1)u.splice(i,1);else u.push(n);W.use=u;persistQuiet();if(!TP.dd)TP.dd={};TP.dd.gatk=true;tpRender()}
 function tpAttackLines(c){let p=c.o.plan||{},W=p.bowl||{},multi=c.multi,rows=[],ty=n=>{let t=tpBType(n);return t.tag?n+" ("+t.tag+")":n};
- let uniq=a=>a.filter((n,i)=>n&&a.findIndex(x=>sameName(x,n))===i),open=uniq([W.open1,W.open2]),by={},addBy=(n,r)=>{(by[n]=by[n]||[]);if(!by[n].includes(r))by[n].push(r)};
+ let pl=[],uniq=a=>a.filter((n,i)=>n&&a.findIndex(x=>sameName(x,n))===i),open=uniq([W.open1,W.open2]),by={},addBy=(n,r)=>{(by[n]=by[n]||[]);if(!by[n].includes(r))by[n].push(r)};
  let roles=(multi?TP_ROLES_MD:TP_ROLES_LO).filter(r=>!(multi&&r[0]==="bowl.rNew"));
- if(multi){let nb=uniq(open.concat(W.rNew||[]));if(nb.length)rows.push(["New ball",nb.map(ty).join(", ")]);nb.forEach(n=>addBy(n,"new ball"))}
- else if(open.length){rows.push(["Opening",open.map(ty).join(", ")]);open.forEach(n=>addBy(n,"opening"))}
- roles.forEach(r=>{let a=tpGet(p,r[0])||[];if(a.length){let lab=r[1].replace(/ \(.*\)/,"");rows.push([lab,a.map(ty).join(", ")]);a.forEach(n=>addBy(n,lab.toLowerCase()))}});
- if(multi){if(W.same2){rows.push(["Second new ball","Same pair"]);uniq(open.concat(W.rNew||[])).forEach(n=>addBy(n,"second new ball"))}else{let a=W.rNew2||[];if(a.length){rows.push(["Second new ball",a.map(ty).join(", ")]);a.forEach(n=>addBy(n,"second new ball"))}}}
+ if(multi){let nb=uniq(open.concat(W.rNew||[]));if(nb.length){rows.push(["New ball",nb.map(ty).join(", ")]);pl.push(["New ball",nb])}nb.forEach(n=>addBy(n,"new ball"))}
+ else if(open.length){rows.push(["Opening",open.map(ty).join(", ")]);pl.push(["Opening",open]);open.forEach(n=>addBy(n,"opening"))}
+ roles.forEach(r=>{let a=tpGet(p,r[0])||[];if(a.length){let lab=r[1].replace(/ \(.*\)/,"");rows.push([lab,a.map(ty).join(", ")]);pl.push([lab,a]);a.forEach(n=>addBy(n,lab.toLowerCase()))}});
+ if(multi){if(W.same2){rows.push(["Second new ball","Same pair"]);pl.push(["Second new ball","Same pair"]);uniq(open.concat(W.rNew||[])).forEach(n=>addBy(n,"second new ball"))}else{let a=W.rNew2||[];if(a.length){rows.push(["Second new ball",a.map(ty).join(", ")]);pl.push(["Second new ball",a]);a.forEach(n=>addBy(n,"second new ball"))}}}
  let who=Object.keys(by).map(n=>[n,by[n].join(", ")]);
- return {rows,who,use:(W.use||[]).length}}
+ let use=W.use||[],isSp=n=>/spin/i.test(tpBType(n).tag),sp=use.filter(isSp).length,mix=use.length?use.length+" bowlers · "+(use.length-sp)+(use.every(n=>isSp(n)||/pace|fast|medium/i.test(tpBType(n).tag))?" pace · ":" pace/other · ")+sp+" spin"+(W.maxOv?" · no bowler over "+W.maxOv+" overs":""):(W.maxOv?"No bowler over "+W.maxOv+" overs":"");
+ return {rows,who,pl,isSp,mix,use:use.length}}
 function tpPlayerStep(selPath,stPath,ph,label,unit,step,def,min,max){let pool=TP.c.pool;return `<div style="margin:8px 0 2px">${tpSel(selPath,pool,ph)}</div>`+tpStepper(stPath,label,unit,step,def,min,max,"")}
 function tpSel(path,list,ph){let v=tpGet(TP.c.o.plan,path);v=v===undefined?"":v;return `<select style="min-height:44px;width:100%" onchange="tpSetV('${path}',this.value===''?'':(isNaN(this.value)?this.value:+this.value))"><option value="">${ph}</option>${list.map(n=>`<option value="${esc(String(n))}" ${String(v)===String(n)?"selected":""}>${esc(String(n))}</option>`).join("")}</select>`}
 function tpStepper(path,label,unit,step,def,min,max,hint){let v=tpGet(TP.c.o.plan,path);let has=v!==undefined&&v!=="";let u=String(unit||"").replace(/^\s*\+?\s*/,"").trim();
@@ -8075,7 +8076,7 @@ function tpLines(c){
  let att=tpAttackLines(c);return {att,bat,bow,fld,set,days,bf:B.focus||[],wf:W.focus||[],ff:F.focus||[],scn:B.scn||"",msgs:p.msgs||[]}}
 function tpText(c,nn){let p=c.o.plan,X=tpLines(c),L=[`${c.team||"My Team"} vs ${c.opp||"Opposition"} · ${fmtDate(c.date||"")}`,""];
  let sec=(h,rows,tags,extra)=>{if(rows.length||tags.length||(extra&&extra.length)){L.push(h);rows.forEach(r=>L.push("• "+r[0]+": "+r[1]));tags.forEach(t=>L.push("• "+t));(extra||[]).forEach(t=>L.push(t));L.push("")}};
- sec("BATTING",X.bat,X.bf,X.scn?["Scenario: "+X.scn]:[]);sec("BOWLING",X.bow.concat(X.set),X.wf);if(!nn)sec("BOWLING ATTACK",X.att.rows,[],X.att.who.length?["By bowler:"].concat(X.att.who.map(w=>"• "+w[0]+": "+w[1])):[]);sec("FIELDING",X.fld,X.ff);sec("DAY-BY-DAY",[],[],X.days.map(x=>"• Day "+x.d+": "+[x.r?x.r+" runs":"",x.w?x.w+" wickets":""].filter(Boolean).join(", ")));
+ sec("BATTING",X.bat,X.bf,X.scn?["Scenario: "+X.scn]:[]);sec("BOWLING",X.bow.concat(X.set),X.wf);if(!nn)sec("BOWLING ATTACK",X.att.pl.map(r=>[r[0],Array.isArray(r[1])?r[1].map(n=>n+(X.att.isSp(n)?" (spin)":"")).join(", "):r[1]]),[],X.att.mix?[X.att.mix]:[]);sec("FIELDING",X.fld,X.ff);sec("DAY-BY-DAY",[],[],X.days.map(x=>"• Day "+x.d+": "+[x.r?x.r+" runs":"",x.w?x.w+" wickets":""].filter(Boolean).join(", ")));
  if(X.msgs.length){L.push("KEY MESSAGES");X.msgs.forEach(t=>L.push("• "+t));L.push("")}
  L.push(tpCoach());return L.join("\n")}
 function tpPrint(nn){
@@ -8123,7 +8124,8 @@ function tpPrint(nn){
  if(big.length)body+=`<div class="big">${big.map(b=>`<div class="bt"><b>${E(String(b[0]))}</b><span>${E(b[1])}</span></div>`).join("")}</div>`;
  let batBox=(X.bat.length||X.bf.length||X.scn)?`<div class="box"><h3>Batting</h3>${rows(X.bat)}${chips(X.bf)}${X.scn?`<div class="scn"><b>If things go wrong:</b> ${E(X.scn)}</div>`:""}</div>`:"";
  let bowBox=(X.bow.length||X.set.length||X.wf.length)?`<div class="box bowl"><h3>Bowling</h3>${rows(X.bow)}${X.set.length?`<div class="sub">Set-up</div>${rows(X.set)}`:""}${chips(X.wf)}</div>`:"";
- let attBox=(!nn&&X.att.rows.length)?`<div class="box bowl"><h3>Bowling attack</h3>${rows(X.att.rows)}${X.att.who.length?`<div class="sub">By bowler</div>${rows(X.att.who)}`:""}</div>`:"";
+ let attNm=n=>E(n)+(X.att.isSp(n)?` <small style="color:#1f5fa8;font-weight:600">spin</small>`:"");
+ let attBox=(!nn&&X.att.pl.length)?`<div class="box bowl"><h3>Bowling attack</h3>${X.att.pl.map(r=>`<div class="row"><span>${E(r[0])}</span><b>${Array.isArray(r[1])?r[1].map(attNm).join(", "):E(r[1])}</b></div>`).join("")}${X.att.mix?`<div class="sub" style="padding-bottom:8px;text-transform:none;letter-spacing:0;font-size:10px">${E(X.att.mix)}</div>`:""}</div>`:"";
  let fldBox=(X.fld.length||X.ff.length)?`<div class="box fld"><h3>Fielding</h3>${rows(X.fld)}${chips(X.ff)}</div>`:"";
  body+=`<div class="cols"><div>${batBox}${fldBox}</div><div>${bowBox}${attBox}</div></div>`;
  if(X.days.length)body+=`<div class="box oth"><h3>Day by day</h3><div class="days">${X.days.map(x=>`<div class="day"><small>Day ${x.d}</small><b>${x.r?x.r+" runs":"–"}</b><span>${x.w?x.w+" wickets to take":""}</span></div>`).join("")}</div></div>`;
