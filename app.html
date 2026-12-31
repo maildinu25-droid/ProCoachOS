@@ -329,6 +329,14 @@ p{orphans:3;widows:3}
 .report .demoStrip{background:#fff4d6;color:#6b4a00;border:1px solid #d9a82a;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;margin:0 0 10px;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .report .demoMark{display:none;position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-28deg);font-size:84px;font-weight:900;letter-spacing:.08em;color:rgba(185,138,22,.16);pointer-events:none;z-index:5;white-space:nowrap}
 @media print{.report .demoMark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}#demoBar{display:none!important}}
+#tourCard{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;max-width:460px;margin:0 auto;background:var(--surface);border:1px solid var(--green,#1fc88a);border-radius:16px;padding:12px 14px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#tourCard .tourHead{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--green,#34d399)}
+#tourCard .tourX{background:none;border:0;color:var(--muted);font-size:22px;line-height:1;padding:0 4px;cursor:pointer}
+#tourCard .tourDots{display:flex;gap:5px;margin:6px 0}#tourCard .tourDots i{height:4px;flex:1;border-radius:2px;background:var(--line)}#tourCard .tourDots i.on{background:var(--green,#1fc88a)}
+#tourCard .tourT{font-size:var(--fs-5,17px)}#tourCard .tourX2{margin:4px 0 10px;line-height:1.45}
+#tourCard .tourBtns{display:flex;gap:8px;justify-content:flex-end}#tourCard .tourBtns .btn{min-width:90px}
+#demoBar .demoBtns{display:flex;gap:6px;flex-shrink:0}
+@media print{#tourCard{display:none!important}}
 .report .rptMast{background:linear-gradient(120deg,#0b3d2e,#0f6b4f);color:#fff;border-radius:12px;padding:18px 20px;margin:0 0 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
 /* v157 shared report look */
@@ -2155,7 +2163,7 @@ function refreshBackupBadge(){
  let badge=document.querySelector(".navBackupBadge");
  if(badge)badge.outerHTML=backupStatusBadge();
 }
-function nav(){navEl=document.getElementById("nav");navEl.innerHTML=pages.map(([id,n],i)=>{let groupLabel=NAV_GROUP_STARTS[id];return (groupLabel?`<div class="navGroupLabel">${esc(groupLabel)}</div>`:"")+`<button class="${i?"":"active"}" onclick="go('${id}',this)"><span class="navIcon">${PAGE_ICONS[id]||"•"}</span>${n}</button>`}).join("")+`<button onclick="forceRefreshApp()"><span class="navIcon">${icon("refresh",20)}</span>Check for updates</button>`+backupStatusBadge();bottomNav()}
+function nav(){navEl=document.getElementById("nav");navEl.innerHTML=pages.map(([id,n],i)=>{let groupLabel=NAV_GROUP_STARTS[id];return (groupLabel?`<div class="navGroupLabel">${esc(groupLabel)}</div>`:"")+`<button class="${i?"":"active"}" onclick="go('${id}',this)"><span class="navIcon">${PAGE_ICONS[id]||"•"}</span>${n}</button>`}).join("")+`<button onclick="${demoActive()?"demoClearAsk()":"demoLoad()"};side.classList.remove('open')"><span class="navIcon">${icon("layers",20)}</span>${demoActive()?"Clear sample data":"Try sample data"}</button>`+`<button onclick="forceRefreshApp()"><span class="navIcon">${icon("refresh",20)}</span>Check for updates</button>`+backupStatusBadge();bottomNav()}
 let navHistory=[];
 function go(id,b,skipHistory){let current=document.querySelector(".page.active");if(!skipHistory&&current&&current.id&&current.id!==id){navHistory.push(current.id);if(navHistory.length>20)navHistory.shift()}document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));if(!b){let idx=pages.findIndex(p=>p[0]===id);b=document.querySelectorAll(".nav button")[idx]}if(b)b.classList.add("active");side.classList.remove("open");document.getElementById("sideOverlay").classList.remove("open");bottomNav();try{sessionStorage.setItem("lastActivePage",id)}catch(e){}}
 function goBack(){let prev=navHistory.pop();go(prev||"dashboard",null,true)}
@@ -8758,31 +8766,54 @@ function demoSeed(){
 function demoLoad(){
  if(demoActive())return;
  if(typeof requireWriteAccess==="function"&&!requireWriteAccess())return;
- try{demoSeed()}catch(e){console.error("Sample data failed",e);demoRemoveAll();alert("Couldn't load the sample team. Nothing was added.");return}
+ try{demoSeed()}catch(e){console.error("Sample data failed",e);demoRemoveAll();alert("Couldn't load the sample data. Nothing was added.");return}
  save();go("dashboard");try{window.scrollTo(0,0)}catch(e){}
+ try{nav()}catch(e){}
+ tourStart();
 }
 function demoRemoveAll(){DEMO_KEYS.forEach(k=>{if(Array.isArray(db[k]))db[k]=db[k].filter(x=>!(x&&x.demo))});if(db.settings){let g=db.settings.demoGoals||{};if(g.weekly)delete db.settings.weeklySessionGoal;if(g.hours)delete db.settings.hoursGoal;delete db.settings.demoGoals;delete db.settings.demoLoadedAt}}
 function demoClearAsk(){
  let own=0;DEMO_KEYS.filter(k=>k!=="drills").forEach(k=>{own+=(db[k]||[]).filter(x=>x&&!x.demo&&!x.deletedAt).length});
  modal(`<div class="sheetHead"><h2>Clear sample data?</h2><button class="x" onclick="closeM()">×</button></div>
- <p class="muted" style="line-height:1.5">This removes the sample team, players, assessments, goals, sessions, drills, matches, tournament and reflections.</p>
+ <p class="muted" style="line-height:1.5">This removes the sample team, players, assessments, goals, sessions, drills, matches, tournament, reflections, camp, calendar events and invoices.</p>
  <div class="card" style="border-color:var(--green,#1d6b52)"><b>Your own data is not touched.</b><div class="muted" style="margin-top:4px">${own?`The ${own} record${own===1?"":"s"} you added yourself stay exactly as they are.`:"Anything you add yourself stays exactly as it is."}</div></div>
  <div class="toolbar" style="margin-top:12px"><button class="btn primary" onclick="demoClear()">Clear sample data</button><button class="btn secondary" onclick="closeM()">Keep exploring</button></div>`);
 }
-function demoClear(){demoRemoveAll();db.settings.demoDismissed=true;closeM();save();go("dashboard")}
+function demoClear(){tourEnd();demoRemoveAll();db.settings.demoDismissed=true;closeM();save();go("dashboard");try{nav()}catch(e){}}
 function demoSkip(){db.settings=db.settings||{};db.settings.demoDismissed=true;save()}
 function demoChoiceHtml(){
  if(demoActive()||(db.settings&&db.settings.demoDismissed))return "";
- return `<div class="card glass" style="margin:0 0 12px;border:1px solid var(--green,#1fc88a)"><div style="font-size:11px;letter-spacing:.12em;color:var(--green,#34d399);font-weight:700">NEW HERE?</div><div style="font-size:var(--fs-5);font-weight:700;margin:4px 0">See it working in 2 minutes</div><div class="muted" style="margin-bottom:12px">Load a sample U-16 team with players, assessments, goals, sessions, a match plan and a tournament report. Clear it any time. Your own data is never touched.</div><button class="btn primary" style="width:100%;margin-bottom:8px" onclick="demoLoad()">Explore with a sample team</button><button class="btn secondary" style="width:100%" onclick="demoSkip()">Start with my own players</button></div>`;
+ return `<div class="card glass" style="margin:0 0 12px;border:1px solid var(--green,#1fc88a)"><div style="font-size:11px;letter-spacing:.12em;color:var(--green,#34d399);font-weight:700">NEW HERE?</div><div style="font-size:var(--fs-5);font-weight:700;margin:4px 0">See it working in 2 minutes</div><div class="muted" style="margin-bottom:12px">Load a sample U-16 team with players, assessments, goals, sessions, matches, a camp, invoices and reports. Clear it any time. Your own data is never touched.</div><button class="btn primary" style="width:100%;margin-bottom:8px" onclick="demoLoad()">Explore with sample data</button><button class="btn secondary" style="width:100%" onclick="demoSkip()">Start with my own players</button></div>`;
 }
 function demoBarRefresh(){
  let el=document.getElementById("demoBar"),on=demoActive();
  if(!on){if(el)el.remove();document.body.classList.remove("demoOn");return}
  document.body.classList.add("demoOn");
  if(!el){el=document.createElement("div");el.id="demoBar";el.className="noPrint";let m=document.querySelector("main");if(!m)return;m.insertBefore(el,m.firstChild)}
- el.innerHTML=`<span><b>Sample data</b> · Explore freely. Nothing here is real.</span><button type="button" onclick="demoClearAsk()">Clear &amp; start fresh</button>`;
+ el.innerHTML=`<span><b>Sample data</b> · Explore freely. Nothing here is real.</span><span class="demoBtns"><button type="button" onclick="tourStart()">Tour</button><button type="button" onclick="demoClearAsk()">Clear &amp; start fresh</button></span>`;
 }
 function demoTag(){return demoActive()?`<span class="demoTag">SAMPLE</span>`:""}
+
+
+/* ===== 5-step tour (runs on sample data) ===== */
+const TOUR_STEPS=[
+ {pg:"players",t:"Players",x:"Tap any player to open their profile: skills radar, goals, assessments over time, match form and notes."},
+ {pg:"sessions",t:"Session plans",x:"Squad and 1-on-1 sessions with drills and attendance. Tap one to see the plan, or build your own from the drill library."},
+ {pg:"matches",t:"Match Centre",x:"Scorecards, match plans and reviews for every player, plus a tournament with its fixtures."},
+ {pg:"reports",t:"Reports",x:"One-tap PDF reports for a player, team, match, camp or season. Reports made from sample data carry a SAMPLE DATA mark."},
+ {pg:"",t:"Booking and invoices",x:"Parents can book sessions through your own link, and you can send invoices and payment reminders. Three sample invoices are ready in Reports and the Invoice Center. Clear the sample data any time from the yellow banner."}
+];
+let tourI=-1;
+function tourStart(){tourI=0;tourShow()}
+function tourEnd(){tourI=-1;let el=document.getElementById("tourCard");if(el)el.remove()}
+function tourGo(d){let n=tourI+d;if(n<0)return;if(n>=TOUR_STEPS.length){tourEnd();go("dashboard");return}tourI=n;tourShow()}
+function tourShow(){
+ if(tourI<0)return;let st=TOUR_STEPS[tourI];
+ try{if(st.pg){go(st.pg);window.scrollTo(0,0)}}catch(e){}
+ let el=document.getElementById("tourCard");if(!el){el=document.createElement("div");el.id="tourCard";el.className="noPrint";document.body.appendChild(el)}
+ let last=tourI===TOUR_STEPS.length-1;
+ el.innerHTML=`<div class="tourHead"><span>STEP ${tourI+1} OF ${TOUR_STEPS.length}</span><button type="button" class="tourX" onclick="tourEnd()" aria-label="Close tour">×</button></div><div class="tourDots">${TOUR_STEPS.map((_,i)=>`<i class="${i===tourI?"on":""}"></i>`).join("")}</div><b class="tourT">${esc(st.t)}</b><div class="muted tourX2">${esc(st.x)}</div><div class="tourBtns">${tourI?`<button type="button" class="btn secondary" onclick="tourGo(-1)">Back</button>`:""}<button type="button" class="btn primary" onclick="tourGo(1)">${last?"Done":"Next"}</button></div>`;
+}
 
 /* ===== Teams, Tournaments & Seasons ===== */
 let editingOrgId=null;
@@ -12146,7 +12177,7 @@ function accountPage(){
  </div>
 
 `)
- +grp("sample","Sample data",demoActive()?"Sample team is loaded":"Explore with a sample team",`<div class="card"><p class="muted" style="margin-top:0">${demoActive()?"A sample U-16 team is loaded so you can explore every screen. It is left out of backups and exports. Clearing removes only the sample records.":"Load a made-up U-16 team with players, assessments, goals, sessions, a match plan and a tournament report. You can clear it with one tap, and your own data is never touched."}</p><div class="toolbar">${demoActive()?`<button class="btn primary" onclick="demoClearAsk()">Clear sample data</button>`:`<button class="btn secondary" onclick="demoLoad()">Load sample team</button>`}</div></div>`)
+ +grp("sample","Sample data",demoActive()?"Sample data is loaded":"Explore with sample data",`<div class="card"><p class="muted" style="margin-top:0">${demoActive()?"A sample U-16 team is loaded so you can explore every screen. It is left out of backups and exports. Clearing removes only the sample records.":"Load a made-up U-16 team with players, assessments, goals, sessions, matches, a camp, invoices and reports. You can clear it with one tap, and your own data is never touched."}</p><div class="toolbar">${demoActive()?`<button class="btn secondary" onclick="tourStart()">Take the 5-step tour</button><button class="btn primary" onclick="demoClearAsk()">Clear sample data</button>`:`<button class="btn secondary" onclick="demoLoad()">Load sample data</button>`}</div></div>`)
  +grp("license","License",licSub,` <div class="card">${licenseBody}</div>
 `)
  +grp("profiles","Coach Profiles",`${profiles.length} profile${profiles.length===1?"":"s"}, active: ${esc(active.name)}`,` <div class="muted" style="margin-bottom:12px">Local profiles for organising data on this device — not secure logins. Real multi-device accounts with cloud sync are planned for a future update.</div>
