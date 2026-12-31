@@ -785,9 +785,23 @@ function showEmailGate(){
    <button class="btn primary full" style="margin-top:14px">Send Verification Code</button>
   </form>
   <button type="button" class="btn secondary full" style="margin-top:10px" onclick="showEmailGateLicenseKeyForm()">Already have a license key?</button>
+  <button type="button" class="btn secondary full" style="margin-top:10px" onclick="showEmailGateRestore()">Started a trial on another device?</button>
   </div>`;
  document.body.appendChild(overlay);
 }
+function showEmailGateRestore(){
+ let overlay=document.getElementById("emailGateOverlay");if(!overlay)return;
+ let card=overlay.querySelector(".card");if(!card)return;
+ gateRestore=true;
+ card.innerHTML=`<h1 style="margin-top:0;font-size:var(--fs-7)">Continue your trial</h1>
+ <p class="muted">Enter the email you used to start your trial. We'll send a code, then your trial carries on from the day it began. Your players and sessions stay on the other device. To move them, make a backup there and restore it here.</p>
+ <form onsubmit="submitEmailGateStep1(event)">
+  <label class="full">Email address<input type="email" id="emailGateInput" required placeholder="you@example.com"></label>
+  <button class="btn primary full" style="margin-top:14px">Send Verification Code</button>
+ </form>
+ <button type="button" class="btn secondary full" style="margin-top:10px" onclick="gateRestore=false;showEmailGateBack()">← Back</button>`;
+}
+function showEmailGateBack(){let o=document.getElementById("emailGateOverlay");if(o)o.remove();showEmailGate()}
 function showEmailGateLicenseKeyForm(){
  let overlay=document.getElementById("emailGateOverlay");
  if(!overlay)return;
@@ -848,7 +862,8 @@ function srcGet(){try{return localStorage.getItem("coachbook_src")||""}catch(_){
 srcCapture();
 const BOOKING_API="https://procoachos-booking.maildinu25.workers.dev";
 const VAPID_PUBLIC_KEY="BHq_pmj2jPQrZ76WOGKR7ppOCRtBm_NKPkbKJCLJAbuLyxJNf-5YFofvQFrfHYSCspPMR0xaH5kxc8eqRW9FoKY";
-let pendingVerificationEmail="";
+let pendingVerificationEmail="";let gateRestore=false;
+const RESTORE_API="https://procoachos-dodo.maildinu25.workers.dev/api/trial/restore";
 async function checkTrialEmailUsed(email){
  try{
   let response=await fetch(TRIAL_CHECK_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,deviceId:getDeviceId(),source:srcGet()})});
@@ -877,7 +892,10 @@ async function submitEmailGateStep1(e){
  }
  if(alreadyUsed){
   if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Send Verification Code"}
-  alert("This email has already used a free trial. If that's you, enter a Basic or Premium license key on the Account page instead — or use a different email to start a new trial.");
+  gateRestore=true;
+ }else if(gateRestore){
+  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Send Verification Code"}
+  alert("We couldn't find a trial for this email. Check the spelling, or go back to start a new trial.");
   return;
  }
  if(submitBtn){submitBtn.textContent="Sending Code..."}
@@ -905,10 +923,10 @@ function showEmailGateStep2(email){
  let card=overlay.querySelector(".card");
  if(!card)return;
  card.innerHTML=`<h1 style="margin-top:0;font-size:var(--fs-7)">Check your email</h1>
- <p class="muted">We sent a 6-digit code to <b>${esc(email)}</b>. Enter it below to start your trial.</p>
+ <p class="muted">We sent a 6-digit code to <b>${esc(email)}</b>. Enter it below to ${gateRestore?"continue your trial":"start your trial"}.</p>
  <form onsubmit="submitEmailGateStep2(event)">
   <label class="full">Verification code<input type="text" id="emailGateCodeInput" required inputmode="numeric" maxlength="6" placeholder="123456" style="letter-spacing:6px;font-size:20px;text-align:center"></label>
-  <button class="btn primary full" style="margin-top:14px">Verify &amp; Start Trial</button>
+  <button class="btn primary full" style="margin-top:14px">${gateRestore?"Verify &amp; Continue":"Verify &amp; Start Trial"}</button>
  </form>
  <button type="button" class="btn secondary full" style="margin-top:10px" onclick="resendEmailGateCode()">Resend Code</button>`;
 }
@@ -941,16 +959,17 @@ async function submitEmailGateStep2(e){
   verifyResult=null;try{verifyResult=await response.json()}catch(_){}
  }catch(err){
   console.error("Verify-code request failed:",err&&err.message?err.message:err);
-  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Verify & Start Trial"}
+  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent=gateRestore?"Verify & Continue":"Verify & Start Trial"}
   alert("Couldn't reach the verification server. Check your connection and try again.");
   return;
  }
  if(!verifyResult||verifyResult.verified!==true){
-  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Verify & Start Trial"}
+  if(submitBtn){submitBtn.disabled=false;submitBtn.textContent=gateRestore?"Verify & Continue":"Verify & Start Trial"}
   let reason=verifyResult&&verifyResult.error==="wrong_code"?"That code doesn't match. Please try again.":"That code has expired. Tap Resend Code to get a new one.";
   alert(reason);
   return;
  }
+ if(gateRestore){await finishTrialRestore(email,submitBtn);return}
  if(submitBtn){submitBtn.textContent="Starting Trial..."}
  let profileName="Coach";
  try{if(typeof getActiveProfile==="function"){let profile=getActiveProfile();if(profile&&profile.name)profileName=profile.name}}catch(_){}
@@ -966,6 +985,26 @@ async function submitEmailGateStep2(e){
  let lic={status:"trial",trialStartedAt:today(),licenseKey:"",trialEndedNoticeShown:false,email:email};
  saveLicenseState(lic);
  pendingVerificationEmail="";
+ let overlay=document.getElementById("emailGateOverlay");if(overlay)overlay.remove();
+ nav();renderAll();applyTheme(document.documentElement.classList.contains("light")?"light":"dark");checkPlanTransition();
+}
+async function finishTrialRestore(email,submitBtn){
+ let btnReset=()=>{if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Verify & Continue"}};
+ if(submitBtn)submitBtn.textContent="Restoring...";
+ let r=null;
+ try{
+  let response=await fetch(RESTORE_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,deviceId:getDeviceId()})});
+  r=await response.json();
+ }catch(err){btnReset();alert("Couldn't reach the server. Check your connection and try again.");return}
+ if(!r||r.found!==true){btnReset();alert("We couldn't find a trial for this email. Go back and check the spelling.");return}
+ if(r.status==="blocked"||r.status==="suspended"){btnReset();alert("We can't restore access for this email. Please contact the ProCoach OS team.");return}
+ if(r.status==="licensed"){
+  btnReset();alert("This email already has a paid plan. Tap Back, then \"Already have a license key?\" and enter the key from your purchase email.");return;
+ }
+ if(r.status!=="trial"||!r.trialStartedAt){btnReset();alert("We couldn't restore the trial. Please contact the ProCoach OS team.");return}
+ let lic={status:"trial",trialStartedAt:String(r.trialStartedAt).slice(0,10),extraDays:Number(r.extraDays)||0,endedNow:!!r.endedNow,licenseKey:"",trialEndedNoticeShown:false,email:email};
+ saveLicenseState(lic);
+ gateRestore=false;pendingVerificationEmail="";
  let overlay=document.getElementById("emailGateOverlay");if(overlay)overlay.remove();
  nav();renderAll();applyTheme(document.documentElement.classList.contains("light")?"light":"dark");checkPlanTransition();
 }
@@ -1207,6 +1246,14 @@ async function checkTrialStatusIfNeeded(force){
   saveLicenseState(lic);
   let ov=document.getElementById("blockedOverlay");if(ov)ov.remove();
   renderAll();
+  return;
+ }
+ if(result.status==="licensed"&&(result.tier==="basic"||result.tier==="premium")&&!result.licenseKey){
+  // The server no longer sends keys. Tell the coach once a day to enter theirs.
+  if(!lic.paidNoticeAt||now-lic.paidNoticeAt>20*60*60*1000){
+   lic.paidNoticeAt=now;saveLicenseState(lic);
+   try{modal(`<div class="sheetHead"><h2>Your paid plan is active</h2><button class="x" onclick="closeM()">×</button></div><p class="muted" style="line-height:1.5">This email has a ${result.tier==="premium"?"Premium":"Basic"} plan. Enter your licence key (it is in your purchase email) to unlock it on this device.</p><div class="toolbar"><button class="btn primary" onclick="closeM();go('account')">Enter licence key</button><button class="btn secondary" onclick="closeM()">Later</button></div>`)}catch(e){}
+  }else saveLicenseState(lic);
   return;
  }
  if(result.status==="trial"){
