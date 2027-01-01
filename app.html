@@ -4140,7 +4140,7 @@ function multiLineChartSvg(series){
   let line=s.points.length>1?`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`:"";
   return line+dots;
  }).join("");
- let legend=series.map(s=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`).join("");
+ let legend=series.map(s=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span>${esc(s.name)}</span>`).join("");
  let dateLabel=allDates.length?`<div class="muted" style="display:flex;justify-content:space-between;font-size:var(--fs-1);margin-top:2px"><span>${esc(fmtDate(new Date(minD).toISOString().slice(0,10)))}</span>${allDates.length>1?`<span>${esc(fmtDate(new Date(maxD).toISOString().slice(0,10)))}</span>`:""}</div>`:"";
  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="140" style="display:block">${lines}</svg>${dateLabel}<div class="muted" style="margin-top:6px;font-size:var(--fs-1)">${legend}</div>`;
 }
@@ -10261,9 +10261,53 @@ async function reportPdfBuild(opt){
     const live=D.querySelector(".report"),rr=live.getBoundingClientRect(),isGs=live.classList.contains("gs");
     const rgb=s=>{let m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(s||"");if(!m)return null;let a=m[4]===undefined?1:(String(m[4]).endsWith("%")?parseFloat(m[4])/100:parseFloat(m[4]));return [+m[1],+m[2],+m[3],a]};
     const over=c=>c?[0,1,2].map(i=>Math.round(c[i]*c[3]+255*(1-c[3]))):null;
-    const items=[],cands=[],forced=[],wholes=[],heads=[],cx=document.createElement("canvas").getContext("2d");
+    const items=[],cands=[],forced=[],wholes=[],heads=[],h2s=[],cx=document.createElement("canvas").getContext("2d");
+    /* Charts are SVG. Each one is flattened to straight segments here and drawn as vector lines and fills in the PDF. */
+    const svgCollect=svg=>{
+      const sc0=W.getComputedStyle(svg);if(sc0.display==="none"||sc0.visibility==="hidden")return;
+      const R=svg.getBoundingClientRect();if(R.width<1||R.height<1)return;
+      const top=R.top-rr.top;if(R.height<HP*0.5)wholes.push([top,top+R.height]);
+      let vb=svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.width>0?svg.viewBox.baseVal:null;
+      const vx=vb?vb.x:0,vy=vb?vb.y:0,vw=vb?vb.width:(parseFloat(svg.getAttribute("width"))||R.width),vh=vb?vb.height:(parseFloat(svg.getAttribute("height"))||R.height);
+      let sx=R.width/vw,sy=R.height/vh,ox=0,oy2=0;const par=svg.preserveAspectRatio&&svg.preserveAspectRatio.baseVal;
+      if(par&&par.align!==1){const sm=par.meetOrSlice===2?Math.max(sx,sy):Math.min(sx,sy);ox=(R.width-vw*sm)/2;oy2=(R.height-vh*sm)/2;sx=sy=sm}
+      const base=[sx,0,0,sy,R.left-rr.left+ox-vx*sx,R.top-rr.top+oy2-vy*sy];
+      const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+      const matOf=el=>{let chain=[];for(let e=el;e&&e!==svg;e=e.parentNode)if(e.transform&&e.transform.baseVal&&e.transform.baseVal.numberOfItems){const t=e.transform.baseVal.consolidate();if(t)chain.unshift([t.matrix.a,t.matrix.b,t.matrix.c,t.matrix.d,t.matrix.e,t.matrix.f])}let m=base;chain.forEach(t=>{m=mul(m,t)});return m};
+      const col=(str,alpha)=>{if(!str||str==="none"||/^url/.test(str))return null;const c=rgb(str);if(!c)return null;const a=c[3]*alpha;return a<0.02?null:over([c[0],c[1],c[2],a])};
+      const opac=el=>{let o=1;for(let e=el;e&&e.nodeType===1;e=e.parentNode){o*=parseFloat(W.getComputedStyle(e).opacity);if(e===svg)break}return isFinite(o)?o:1};
+      const gradCol=(str,alpha)=>{const m=/url\(["']?#([^"')]+)/.exec(str||"");if(!m)return null;const g=D.getElementById(m[1]),st=g&&g.querySelector("stop");if(!st)return null;const c=rgb(W.getComputedStyle(st).stopColor);return c?over([c[0],c[1],c[2],Math.min(0.35,c[3]*alpha)]):null};
+      const ops=[];
+      for(const el of svg.querySelectorAll("*")){
+        const tg=el.tagName.toLowerCase();
+        if(el.closest("defs,clipPath,mask,marker,pattern,symbol,title,desc"))continue;
+        const cs=W.getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")continue;
+        const m=matOf(el),tr=(x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]],scl=Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]))||1,op=opac(el);
+        if(tg==="text"){const s2=(el.textContent||"").replace(/\s+/g," ").trim();if(!s2)continue;const q=el.getBoundingClientRect();if(q.width<=0)continue;
+          const c=col(cs.fill,parseFloat(cs.fillOpacity)*op);if(!c)continue;
+          items.push({t:"t",x:q.left-rr.left,y:q.top-rr.top,w:q.width,h:q.height,s:cs.textTransform==="uppercase"?s2.toUpperCase():s2,b:parseInt(cs.fontWeight)>=600,z:(parseFloat(cs.fontSize)||10)*scl,c});continue}
+        let subs=[],closed=false;
+        const nf=n=>el.getAttribute(n)!=null?parseFloat(el.getAttribute(n)):0;
+        if(tg==="line"){subs=[[tr(nf("x1"),nf("y1")),tr(nf("x2"),nf("y2"))]]}
+        else if(tg==="polyline"||tg==="polygon"){const L=el.points,a=[];for(let i=0;i<L.numberOfItems;i++){const q=L.getItem(i);a.push(tr(q.x,q.y))}subs=[a];closed=tg==="polygon"}
+        else if(tg==="rect"&&!(nf("rx")>0||nf("ry")>0)){const x=nf("x"),y=nf("y"),w=nf("width"),h=nf("height");subs=[[tr(x,y),tr(x+w,y),tr(x+w,y+h),tr(x,y+h)]];closed=true}
+        else if(tg==="circle"||tg==="ellipse"){const cx2=nf("cx"),cy2=nf("cy"),rx=tg==="circle"?nf("r"):nf("rx"),ry=tg==="circle"?nf("r"):nf("ry"),n=Math.max(12,Math.min(48,Math.round(Math.max(rx,ry)*scl/1.5))),a=[];for(let i=0;i<n;i++){const t=i/n*Math.PI*2;a.push(tr(cx2+rx*Math.cos(t),cy2+ry*Math.sin(t)))}subs=[a];closed=true}
+        else if((tg==="path"||tg==="rect")&&el.getTotalLength){const tl=el.getTotalLength();if(!(tl>0))continue;const n=Math.max(8,Math.min(400,Math.round(tl*scl/1.5))),step=tl/n;let cur=[],prev=null;
+          for(let i=0;i<=n;i++){const q=el.getPointAtLength(Math.min(tl,i*step));if(prev&&Math.hypot(q.x-prev.x,q.y-prev.y)>step*1.6){if(cur.length)subs.push(cur);cur=[]}cur.push(tr(q.x,q.y));prev=q}
+          if(cur.length)subs.push(cur);closed=/[zZ]\s*$/.test(el.getAttribute("d")||"")||tg==="rect"}
+        else continue;
+        subs=subs.filter(a=>a.length>=2);if(!subs.length)continue;
+        let f=col(cs.fill,parseFloat(cs.fillOpacity)*op)||(/^url/.test(cs.fill)?gradCol(cs.fill,parseFloat(cs.fillOpacity)*op):null);
+        if(tg==="line"||tg==="polyline"&&false)f=null;
+        let sk=col(cs.stroke,parseFloat(cs.strokeOpacity)*op),sw=parseFloat(cs.strokeWidth)||0;
+        if(cs.vectorEffect!=="non-scaling-stroke")sw*=scl;
+        if(!(sw>0))sk=null;
+        if(!f&&!sk)continue;
+        let dash=null;if(sk&&cs.strokeDasharray&&cs.strokeDasharray!=="none"){const dd=cs.strokeDasharray.split(/[ ,]+/).map(v=>parseFloat(v)*(cs.vectorEffect==="non-scaling-stroke"?1:scl)).filter(v=>v>=0&&isFinite(v));if(dd.length&&dd.some(v=>v>0))dash=dd.length%2?dd.concat(dd):dd}
+        ops.push({subs,closed,f,eo:cs.fillRule==="evenodd",sk,sw,dash,cap:{round:1,square:2}[cs.strokeLinecap]||0,join:{round:1,bevel:2}[cs.strokeLinejoin]||0})}
+      if(ops.length)items.push({t:"v",x:R.left-rr.left,y:top,w:R.width,h:R.height,ops})};
     for(const el of [live,...live.querySelectorAll("*")]){
-      if(el.closest("svg"))continue;
+      if(el.closest("svg")){if(el.tagName.toLowerCase()==="svg"&&!(el.parentNode&&el.parentNode.closest&&el.parentNode.closest("svg"))){try{svgCollect(el)}catch(e){}}continue}
       const cs=W.getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")continue;
       const r=el.getBoundingClientRect(),x=r.left-rr.left,y=r.top-rr.top;
       if(/^(page|always)$/.test(cs.breakAfter)||/^(page|always)$/.test(cs.pageBreakAfter))forced.push(y+r.height);
@@ -10277,7 +10321,8 @@ async function reportPdfBuild(opt){
         if(uni){let bc=rgb(bcs[0]);if(bc&&bc[3]>0.04)items.push({t:"s",x,y,w:r.width,h:r.height,bw:bws[0],c:over(bc),r:rad,d:bst[0]==="dashed"||bst[0]==="dotted"})}
         else [["Top",0],["Bottom",1],["Left",2],["Right",3]].forEach(([sd,i])=>{let bw=parseFloat(cs["border"+sd+"Width"]);if(bw>0&&cs["border"+sd+"Style"]!=="none"){let bc=rgb(cs["border"+sd+"Color"]);if(bc&&bc[3]>0.04){let f=over(bc);
           if(i===0)items.push({t:"r",x,y,w:r.width,h:bw,f,r:0});else if(i===1)items.push({t:"r",x,y:y+r.height-bw,w:r.width,h:bw,f,r:0});else if(i===2)items.push({t:"r",x,y,w:bw,h:r.height,f,r:rad?0:0});else items.push({t:"r",x:x+r.width-bw,y,w:bw,h:r.height,f,r:0})}}});
-        if(r.height<HP*0.5){if(el.tagName!=="H2"&&!(el.previousElementSibling&&el.previousElementSibling.tagName==="H2")&&!(el.classList&&el.classList.contains("rptSec")&&el.children.length<=2&&el.querySelector(":scope>h2")))cands.push(y+r.height);if((el.matches&&el.matches(".card,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptMast"))||(r.height<HP*0.3&&!/^(TD|TH|TR|TABLE|TBODY|THEAD|BODY|HTML)$/.test(el.tagName)&&((bg&&bg[3]>0.04)||parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderLeftWidth)>0)))wholes.push([y,y+r.height])}}
+        if(r.height<HP*0.5){if(el.tagName!=="H2"&&!(el.previousElementSibling&&el.previousElementSibling.tagName==="H2")&&!(el.classList&&el.classList.contains("rptSec")&&el.children.length<=2&&el.querySelector(":scope>h2")))cands.push(y+r.height);if((el.matches&&el.matches(".card,.vzCard,.csBx,.trAw>div,.rptCover,.trTiles>div,.rptMast"))||(r.height<HP*0.3&&!/^(TD|TH|TR|TABLE|TBODY|THEAD|BODY|HTML)$/.test(el.tagName)&&((bg&&bg[3]>0.04)||parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderLeftWidth)>0)))wholes.push([y,y+r.height])}}
+      if(el.tagName==="H2"&&r.height>=1)h2s.push({y,h:r.height});
       if(el.tagName==="H2"){const ps=W.getComputedStyle(el,"::after");if(ps&&ps.content&&ps.content!=="none"&&ps.content!=="normal"){const bgc=rgb(ps.backgroundColor),hh=parseFloat(ps.height)||2;
         if(bgc&&bgc[3]>0.04){const rg2=D.createRange();rg2.selectNodeContents(el);const gx=(parseFloat(cs.columnGap)||10),x0=rg2.getBoundingClientRect().right-rr.left+gx,x1=r.right-rr.left;if(x1-x0>8)items.push({t:"r",x:x0,y:y+r.height/2-hh/2,w:x1-x0,h:hh,f:over(bgc),r:0})}}}
       if(el.tagName==="TABLE"){const hr=[];if(el.rows)for(const q of el.rows){if([...q.cells].every(c=>c.tagName==="TH"))hr.push(q);else break}if(hr.length){const a=hr[0].getBoundingClientRect(),z=hr[hr.length-1].getBoundingClientRect();heads.push({t0:y,t1:y+r.height,h0:a.top-rr.top,h1:z.bottom-rr.top})}}
@@ -10300,6 +10345,7 @@ async function reportPdfBuild(opt){
       const hd=heads.find(h=>start>h.h1+2&&start<h.t1-2),hh=hd?hd.h1-hd.h0:0,cap=HP-hh;let lim=start+cap,end=lim,fb=forced.find(f=>f>start+2);
       if(fb!==undefined&&fb<=lim)end=fb;
       else if(lim<total){let best=-1;for(const cc of okC){if(cc<=lim&&cc>start+cap*0.55)best=cc;if(cc>lim)break}if(best>0)end=best}else end=total;
+      if(end<total&&!(fb!==undefined&&fb<=lim)){const orph=h2s.find(q=>q.y<end&&q.y+q.h+48>end&&q.y>start+cap*0.3);if(orph)end=orph.y}
       pages.push([start,end,hd||null]);start=end}
     if(!pages.length)pages.push([0,total,null]);
     if(opt&&opt.count)return pages.length;
@@ -10319,6 +10365,13 @@ async function reportPdfBuild(opt){
       const draw=(it,s0,e0,oy)=>{
         const rrp=(x,y,w,h,r)=>{const P=(...v)=>v.map(f2).join(" ");if(r<=0.2)return P(x,y,w,h)+" re\n";const c=r*0.5523;
           return P(x+r,y)+" m "+P(x+w-r,y)+" l "+P(x+w-r+c,y,x+w,y+r-c,x+w,y+r)+" c "+P(x+w,y+h-r)+" l "+P(x+w,y+h-r+c,x+w-r+c,y+h,x+w-r,y+h)+" c "+P(x+r,y+h)+" l "+P(x+r-c,y+h,x,y+h-r+c,x,y+h-r)+" c "+P(x,y+r)+" l "+P(x,y+r-c,x+r-c,y,x+r,y)+" c h\n"};
+        if(it.t==="v"){let mid=it.y+it.h/2;if(mid<s0||mid>=e0)return;const P=(x,y)=>f2(M+x*k)+" "+f2(PH-M-(y-s0+oy)*k);
+          it.ops.forEach(o=>{let d="";o.subs.forEach(a=>{d+=P(a[0][0],a[0][1])+" m ";for(let i=1;i<a.length;i++)d+=P(a[i][0],a[i][1])+" l ";if(o.closed&&o.f)d+="h "});
+            if(o.f&&!o.closed)d=d.replace(/ m /g," m ");
+            let g="";if(o.f)g+=cl(o.f)+" rg ";if(o.sk)g+=cl(o.sk)+" RG "+f2(Math.max(0.1,o.sw*k))+" w "+o.cap+" J "+o.join+" j "+(o.dash?"["+o.dash.map(v=>f2(v*k)).join(" ")+"] 0 d ":"[] 0 d ");
+            let op=o.f&&o.sk?(o.eo?"B*":"B"):o.f?(o.eo?"f*":"f"):"S";
+            if(o.sk&&o.closed&&!o.f)d=d.replace(/$/,"h ");
+            st+=g+d+op+"\n"});return}
         if(it.t==="r"||it.t==="s"){let t=Math.max(it.y,s0),b=Math.min(it.y+it.h,e0);if(b-t<=0.2)return;
           const whole=(t===it.y&&b===it.y+it.h),rd=whole?(it.r||0)*k:0,X=M+it.x*k,Y=PH-M-(b-s0+oy)*k,Wd=it.w*k,Hd=(b-t)*k;
           if(it.t==="r")st+=cl(it.f)+" rg "+rrp(X,Y,Wd,Hd,rd)+"f\n";
