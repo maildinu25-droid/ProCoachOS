@@ -603,7 +603,7 @@ html.hc .lkKey{border:2px solid var(--ink)}
 .techGrade .tgG{border-color:rgba(47,166,106,.7)}.techGrade .tgM{border-color:rgba(224,161,0,.8)}.techGrade .tgA{border-color:rgba(229,72,77,.75)}
 .techGrade .tgG.on{background:#2fa66a;color:#fff}.techGrade .tgM.on{background:#e0a100;color:#1a1200}.techGrade .tgA.on{background:#e5484d;color:#fff}
 .techExtra{margin-top:10px;border-top:1px dashed var(--line);padding-top:6px}.techExtra summary{cursor:pointer;color:#067a56;font-weight:600;padding:8px 0;list-style:none;display:flex;align-items:center;gap:8px}.techExtra summary::-webkit-details-marker{display:none}.techDot{width:8px;height:8px;border-radius:50%;background:#2fa66a;display:inline-block}
-.techGrp{font-weight:700;font-size:var(--fs-1);text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin:12px 0 2px}.techHid{opacity:.55}
+.techPh{font-size:var(--fs-1);letter-spacing:.12em;font-weight:700;text-transform:uppercase;color:var(--green,#34d399);margin:14px 2px 6px}.techGrp{font-weight:700;font-size:var(--fs-1);text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin:12px 0 2px}.techHid{opacity:.55}.techPosH{color:#2fa66a;margin-top:6px}.techSub{margin-left:0;font-weight:600}.techPos .techLbl{color:#2fa66a}.techPos input{accent-color:#2fa66a}.techChip.pos{border-color:#2fa66a!important;color:#2fa66a!important}
 .techRbw{display:flex;gap:6px;margin-top:8px}.techRbw button{flex:1;padding:10px 4px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-weight:700;font-size:var(--fs-1)}.techRbw button.on{background:#067a56;border-color:#067a56;color:#fff}
 .techMedia{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.techImg{position:relative}.techImg img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block}.techImg button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#e5484d;color:#fff;font-size:16px;line-height:1;padding:0}
 .techChip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:var(--fs-1);margin:2px 5px 2px 0;border:1.5px solid}.techChip small{opacity:.8}
@@ -2062,6 +2062,7 @@ function initApp(){
    });
   });
   db.techCustom=(db.techCustom&&typeof db.techCustom==="object")?db.techCustom:{};
+  db.techCustomPos=(db.techCustomPos&&typeof db.techCustomPos==="object")?db.techCustomPos:{};
   db.techHidden=(db.techHidden&&typeof db.techHidden==="object")?db.techHidden:{};
   // One-time: game skills that Technique now covers are archived (hidden from NEW assessments).
   // Nothing is deleted or re-indexed, so every past rating still reads back exactly as entered.
@@ -5322,49 +5323,59 @@ function addCustomSkill(d){
 // items are stored as "Heading — item" so repeated wording in different groups never collides.
 const TECH={
  Batting:[
-  {n:"Grip",o:["Too high on the handle","Too low on the handle","Hands apart on the handle","Top hand V on splice / towards outer edge","Bottom hand V towards inner edge","Bottom hand loose and turning in pick-up"]},
-  {n:"Stance",o:["Narrow stance","Broad stance","Upright stance","Crouched stance","Weight on heels","Weight on toes","Weight on balls of the feet","Closed stance","Open stance","Front foot / back foot weighted","Head out of base"]},
-  {n:"Backlift",o:["Backlift initiated by top hand","Backlift initiated by bottom hand","Backlift towards gully / point","Backlift towards fine leg","Backlift away from body","Hands away in downswing"]},
-  {n:"Initial movement",o:["Initial movement late","Initial movement early","Initial movement big","Initial movement small","Front foot weighted after initial movement","Back foot weighted after initial movement","Excessive head movement during initial movement"]}
+  {n:"Grip",p:["Hands together, V's in line", "Relaxed grip pressure", "Top hand guides, bottom hand controls"],ph:"Set-up",o:["Too high on the handle","Too low on the handle","Hands apart on the handle","Top hand V on splice / towards outer edge","Bottom hand V towards inner edge","Bottom hand loose and turning in pick-up"]},
+  {n:"Stance",p:["Balanced, weight on the balls of the feet", "Head still, eyes level", "Relaxed and ready to move"],ph:"Set-up",o:["Narrow stance","Broad stance","Upright stance","Crouched stance","Weight on heels","Weight on toes","Weight on balls of the feet","Closed stance","Open stance","Front foot / back foot weighted","Head out of base"]},
+  {n:"Backlift",p:["Bat comes up straight", "Hands close to the body", "Backlift in rhythm with the trigger"],ph:"Trigger",o:["Backlift initiated by top hand","Backlift initiated by bottom hand","Backlift towards gully / point","Backlift towards fine leg","Backlift away from body","Hands away in downswing"]},
+  {n:"Initial movement",p:["Small, controlled movement", "Head stays still", "On time with the bowler's release"],ph:"Trigger",o:["Initial movement late","Initial movement early","Initial movement big","Initial movement small","Excessive head movement during initial movement"]},
+  {n:"Ball reading (line and length)",p:["Picks the line early", "Leaves well outside off", "Reads swing, seam or spin in time"],ph:"Reading the ball",o:["Identifies length early","Late recognition of length","Misreads full as good length","Misreads short as good length","Plays at balls that could be left","Late to read swing, seam or spin"]},
+  {n:"Footwork: front foot",p:["Stride to the pitch, head over the front knee", "Lands in line with the ball", "Uses the feet well against spin"],ph:"Moving and playing",o:["Gets to the pitch of the ball","Stride too short","Over-striding","Lands across the line","Head outside the line of the front foot","Doesn't use the feet against spin"]},
+  {n:"Footwork: back foot",p:["Balanced after going back", "Uses the depth of the crease", "Back foot lands in line"],ph:"Moving and playing",o:["Goes back and across to the line","Goes back but not across","Hangs on the crease","Back foot moves late","Falls away to the leg side","Doesn't use the depth of the crease against spin"]},
+  {n:"Weight transfer",p:["Head leads the shot", "Weight goes through the ball on back-foot shots"],ph:"Moving and playing",o:["Transfers weight through the ball onto the front foot","Weight stays back when driving","Doesn't rock back on back-foot shots","Head moves ahead of the body","Falls away (off side or leg side)","Balanced finish","Front foot weighted after initial movement","Back foot weighted after initial movement"]}
  ],
  Bowling:[
-  {n:"Run-up",o:["Angular","Straight","Curved"]},
-  {n:"Loading (jump & gather)",o:[["Bowling hand",["Behind head","Close to the body","Away from body"]],["Bowling arm elbow",["Towards target","Away from body","Towards mid-wicket"]],["Foot position at jump",["Towards target","Open","Closed"]],["Jump into crease",["Forward jump","Jump in","Jump out"]]]},
-  {n:"Back-foot landing",o:["Side on","Past side on","Semi-open","Front on"]},
-  {n:"Hip / shoulder alignment",o:["Aligned","In range","Mixed"]},
-  {n:"Front-foot landing",o:["In line with back-foot landing","Opening out","Across","Splayed"]},
-  {n:"Alignment",o:["Aligned","Across","Open"]},
-  {n:"Release",o:["Vertical","Past vertical","Round arm","Presence of flexion and extension"]},
-  {n:"Follow-through",o:["Efficient transfer of weight","Inefficient transfer of weight","Finish of the non-bowling arm","Running into the danger area"]}
+  {n:"Run-up",p:["Smooth and rhythmical", "Accelerates to the crease", "Repeatable, same run-up every ball"],o:["Angular","Straight","Curved"]},
+  {n:"Loading (jump & gather)",p:["Balanced at the gather", "Compact, controlled jump", "Bowling arm loaded and ready"],o:[["Bowling hand",["Behind head","Close to the body","Away from body"]],["Bowling arm elbow",["Towards target","Away from body","Towards mid-wicket"]],["Foot position at jump",["Towards target","Open","Closed"]],["Jump into crease",["Forward jump","Jump in","Jump out"]]]},
+  {n:"Back-foot landing",p:["Lands in line and stable", "Lands on the ball of the foot, balanced", "Repeats the landing every ball"],o:["Side on","Past side on","Semi-open","Front on"]},
+  {n:"Hip / shoulder alignment",p:["Good hip and shoulder separation", "Shoulders stay closed until the front foot lands"],o:["Aligned","In range","Mixed"]},
+  {n:"Front-foot landing",p:["Braces the front leg", "Lands firm and stable", "Lands in line with the target"],o:["In line with back-foot landing","Opening out","Across","Splayed"]},
+  {n:"Alignment",p:["Head steady, eyes on the target", "Stays tall through the crease"],o:["Aligned","Across","Open"]},
+  {n:"Release",p:["High, close to the ear", "Smooth arm speed", "Wrist behind the ball"],o:["Vertical","Past vertical","Round arm","Presence of flexion and extension"]},
+  {n:"Follow-through",p:["Full follow-through, balanced finish", "Ready to field after the follow-through"],o:["Efficient transfer of weight","Inefficient transfer of weight","Finish of the non-bowling arm","Running into the danger area"]}
  ],
  Wicketkeeping:[
-  {n:"Crouch",o:["Feet shoulder-width apart","Feet too wide","Feet narrow","Weight on balls of the feet","Weight on heels","Weight on toes","Weight on one leg","Head steady","Eyes level","Gloves lightly touching the ground"]},
-  {n:"Position — spinners",o:["Clear view","Head steady","Inside leg too wide of off stump","Inside leg outside off stump","Inside leg behind off stump","Standing too far","Standing too close","Arm's length from stump"]},
-  {n:"Position — pacers",o:["Has clear view","Head steady","Collecting at hip","Collecting at ankle","Collecting at one bounce"]},
-  {n:"Footwork — spinners",o:["Moving in a straight line","Moving in a curve","Moving in a K-shape","Stepping with toes","Stepping with balls of the feet","Flexed knees","Knees too straight","Head over gloves","Head at the side","Gloves in line with the ball","Outside foot slightly in line","Outside foot beside the ball"]},
-  {n:"Footwork — pacers",o:["Collecting in front","Collecting between inside hip and stump","Collecting outside hip",["While moving",["Optimum stride","Strides too long","Strides too short"]]]},
-  {n:"Glovework",o:["Cupped gloves","Hands apart","Fingers pointing forward","Fingers pointing away","Fingers pointing down","Extends the arm","No extension"]}
+  {n:"Crouch",p:["Balanced and relaxed", "Gloves ready, head still", "Eyes level on the bowler's hand"],o:["Feet shoulder-width apart","Feet too wide","Feet narrow","Weight on balls of the feet","Weight on heels","Weight on toes","Weight on one leg","Head steady","Eyes level","Gloves lightly touching the ground"]},
+  {n:"Position — spinners",p:["Stumps covered at the right distance", "Balanced and ready to move"],o:["Clear view","Head steady","Inside leg too wide of off stump","Inside leg outside off stump","Inside leg behind off stump","Standing too far","Standing too close","Arm's length from stump"]},
+  {n:"Position — pacers",p:["Stands at the right depth for the pace", "Balanced and ready to rise"],o:["Has clear view","Head steady","Collecting at hip","Collecting at ankle","Collecting at one bounce"]},
+  {n:"Footwork — spinners",p:["Small, quick steps", "Gets the body behind the ball"],o:["Moving in a straight line","Moving in a curve","Moving in a K-shape","Stepping with toes","Stepping with balls of the feet","Flexed knees","Knees too straight","Head over gloves","Head at the side","Gloves in line with the ball","Outside foot slightly in line","Outside foot beside the ball"]},
+  {n:"Footwork — pacers",p:["Gets in line early", "Moves with the ball, head still", "Collects with the body behind the ball"],o:["Collecting in front","Collecting between inside hip and stump","Collecting outside hip",["While moving",["Optimum stride","Strides too long","Strides too short"]]]},
+  {n:"Glovework",p:["Soft hands, gives with the ball", "Clean take and smooth release"],o:["Cupped gloves","Hands apart","Fingers pointing forward","Fingers pointing away","Fingers pointing down","Extends the arm","No extension"]}
  ],
  Fielding:[
-  {n:"Catching",o:[["Ready position",["Balanced on the balls of the feet","Flat-footed","Hands ready in front"]],["Moving to the ball",["Moves early","Late movement","Poor path to the ball","Head bobbing while running"]],["Hands",["Fingers up for high balls","Fingers down for low balls","Hands apart","Soft hands (gives with the ball)","Hard hands"]],["Eyes and body",["Eyes on the ball into the hands","Head still","Catching away from the body","Body behind the line of the ball"]]]},
-  {n:"Ground fielding",o:[["Ready and approach",["Balanced, low ready position","Weight on heels","Straight-line approach","Curved approach","Slow approach"]],["Hands and body",["Hands low and wide, ahead of the feet","Hands too close to the body","Fingers down","Head down over the ball","Eyes on the ball into the hands","Body behind the line of the ball"]],["Pick-up and release",["Clean pick-up","Quick transfer to throw","Long barrier — trailing leg tucked","Long barrier — not getting down in time"]]]},
-  {n:"Throwing",o:[["Non-throwing hand",["Strong","Drop"]],["Throwing hand elbow",["Above shoulder level","At shoulder level","Below shoulder level"]],["Stride",["Optimum","Short"]],["Alignment",["Cross","Towards target","Open"]]]}
+  {n:"Catching",p:["Calls early and takes ownership", "Good route, arrives balanced", "Secure catch, hands give on contact"],o:[["Ready position",["Balanced on the balls of the feet","Flat-footed","Hands ready in front"]],["Moving to the ball",["Moves early","Late movement","Poor path to the ball","Head bobbing while running"]],["Hands",["Fingers up for high balls","Fingers down for low balls","Hands apart","Soft hands (gives with the ball)","Hard hands"]],["Eyes and body",["Eyes on the ball into the hands","Head still","Catching away from the body","Body behind the line of the ball"]]]},
+  {n:"Ground fielding",p:["Low and balanced, attacks the ball", "Clean pick-up, quick release", "Good angle of approach"],o:[["Ready and approach",["Balanced, low ready position","Weight on heels","Straight-line approach","Curved approach","Slow approach"]],["Hands and body",["Hands low and wide, ahead of the feet","Hands too close to the body","Fingers down","Head down over the ball","Eyes on the ball into the hands","Body behind the line of the ball"]],["Pick-up and release",["Clean pick-up","Quick transfer to throw","Long barrier — trailing leg tucked","Long barrier — not getting down in time"]]]},
+  {n:"Throwing",p:["Accurate to the target", "Strong, flat and quick throw", "Quick release off the pick-up"],o:[["Non-throwing hand",["Strong","Drop"]],["Throwing hand elbow",["Above shoulder level","At shoulder level","Below shoulder level"]],["Stride",["Optimum","Short"]],["Alignment",["Cross","Towards target","Open"]]]}
  ]
 };
 const TECH_DISC=["Batting","Bowling","Wicketkeeping","Fielding"];
 const RBW_OPTS=["Excellent","Satisfactory","Needs attention"];
 const TS={G:{l:"Good",c:"#2fa66a"},M:{l:"Monitor",c:"#e0a100"},A:{l:"Attention",c:"#e5484d"}};
 let techDraft={},techOpen={},techExtraOpen={},techManage={},techTab="game";
+// Labels already in the older lists that describe something done well. They keep their saved key, so past assessments still read correctly.
+const TECH_POS_OLD=new Set(["Transfers weight through the ball onto the front foot","Balanced finish","Gets to the pitch of the ball","Goes back and across to the line","Identifies length early","Aligned","Efficient transfer of weight","Finish of the non-bowling arm","Clear view","Has clear view","Head steady","Feet shoulder-width apart","Eyes level","Gloves lightly touching the ground","Collecting in front","Cupped gloves","Extends the arm","Flexed knees","Head over gloves","In line with back-foot landing"]);
 function techObsFull(d,ci){
  let comp=TECH[d][ci],out=[];
- comp.o.forEach(x=>{if(Array.isArray(x))x[1].forEach(it=>out.push({k:x[0]+" — "+it,l:it,g:x[0]}));else out.push({k:x,l:x,g:""})});
+ comp.o.forEach(x=>{if(Array.isArray(x))x[1].forEach(it=>out.push({k:x[0]+" — "+it,l:it,g:x[0]}));else out.push({k:x,l:x,g:"",pos:TECH_POS_OLD.has(x)})});
+ (comp.p||[]).forEach(x=>out.push({k:x,l:x,g:"",pos:true}));
  let cu=(db.techCustom&&db.techCustom[d]&&db.techCustom[d][comp.n])||[];
  cu.forEach(n=>out.push({k:n,l:n,g:"",custom:true}));
+ let cp=(db.techCustomPos&&db.techCustomPos[d]&&db.techCustomPos[d][comp.n])||[];
+ cp.forEach(n=>out.push({k:n,l:n,g:"",custom:true,pos:true}));
  return out;
 }
+function techIsPos(d,cn,k){let ci=TECH[d]?TECH[d].findIndex(c=>c.n===cn):-1;if(ci<0)return false;return techObsFull(d,ci).some(o=>o.k===k&&o.pos)}
 function techHidden(d,ci){return(db.techHidden&&db.techHidden[d]&&db.techHidden[d][TECH[d][ci].n])||[]}
 // Shares the effective Technique list (built-in + your own added, minus hidden) with Video Review, so both always use the same wording.
-function techSnapshot(){try{let out={v:1};TECH_DISC.forEach(d=>{out[d]=TECH[d].map((c,ci)=>{let hid=techHidden(d,ci);return{n:c.n,o:techObsFull(d,ci).filter(o=>!hid.includes(o.k)).map(o=>({k:o.k,l:o.l,g:o.g||""}))}})});localStorage.setItem("coachbook_techlist",JSON.stringify(out))}catch(e){}}
+function techSnapshot(){try{let out={v:1};TECH_DISC.forEach(d=>{out[d]=TECH[d].map((c,ci)=>{let hid=techHidden(d,ci);return{n:c.n,o:techObsFull(d,ci).filter(o=>!hid.includes(o.k)).map(o=>({k:o.k,l:o.l,g:o.g||"",p:o.pos?1:0}))}})});localStorage.setItem("coachbook_techlist",JSON.stringify(out))}catch(e){}}
 // Technique checks saved in Video Review wait here until you add them to an assessment.
 function techChecksAll(){try{let a=JSON.parse(localStorage.getItem("coachbook_techchecks"));return Array.isArray(a)?a:[]}catch(e){return[]}}
 function techInboxList(){let pl=document.querySelector('select[name="player"]')?.value;if(!pl)return[];let used=window._techUsed||new Set();return techChecksAll().filter(x=>x&&x.player===pl&&!used.has(x.id)&&TECH[x.d])}
@@ -5447,26 +5458,30 @@ function renderAssessmentTech(){
  if(!sel.length){box.innerHTML=empty("Select Batting, Bowling, Wicketkeeping or Fielding above to record technique.");return}
  box.innerHTML=`<div class="muted" style="margin:4px 0 8px;font-size:var(--fs-1)">Open a component, grade it <b style="color:${TS.G.c}">Good</b> / <b style="color:${TS.M.c}">Monitor</b> / <b style="color:${TS.A.c}">Attention</b>, then tick the observations behind that grade. Components you leave untouched aren't saved.</div>`+sel.map(d=>{
   let rbw=d==="Batting"?`<div class="card" style="margin-bottom:8px"><b>RBW</b><div class="techRbw">${RBW_OPTS.map(o=>`<button type="button" class="${((techDraft.Batting||{}).RBW||{}).overall===o?"on":""}" onclick="techRbwSet('${o}')">${o}</button>`).join("")}</div></div>`:"";
-  return `<h3 style="margin:12px 0 6px">${esc(d)} technique</h3>`+TECH[d].map((comp,ci)=>techCompHtml(d,ci)).join("")+rbw;
+  return `<h3 style="margin:12px 0 6px">${esc(d)} technique</h3>`+TECH[d].map((comp,ci)=>((comp.ph&&(ci===0||TECH[d][ci-1].ph!==comp.ph))?`<div class="techPh">${esc(comp.ph)}</div>`:"")+techCompHtml(d,ci)).join("")+rbw;
  }).join("");
  vmFillThumbs&&vmFillThumbs();
 }
 function techRbwSet(o){techDraft.Batting=techDraft.Batting||{};let c=techDraft.Batting.RBW=techDraft.Batting.RBW||{};c.overall=c.overall===o?"":o;renderAssessmentTech()}
 function techCompHtml(d,ci){
  let comp=TECH[d][ci],cn=comp.n,c=techComp(d,cn),key=`${d}_${ci}`,man=!!techManage[key],hid=techHidden(d,ci);
- let obs=techObsFull(d,ci),lastG="",rows="";
- obs.forEach((o,oi)=>{
+ let obs0=techObsFull(d,ci),lastG="",rows="",posHead=0,negHead=0,hasPos=obs0.some(o=>o.pos&&(man||!hid.includes(o.k)));
+ let obs=obs0.map((o,oi)=>({o,oi})).sort((a,b)=>(b.o.pos?1:0)-(a.o.pos?1:0)||a.oi-b.oi);
+ obs.forEach(({o,oi})=>{
   let isHid=hid.includes(o.k);if(isHid&&!man)return;
-  if(o.g!==lastG){if(o.g)rows+=`<div class="techGrp">${esc(o.g)}</div>`;lastG=o.g}
+  if(o.pos&&!posHead){posHead=1;rows+=`<div class="techGrp techPosH">What they do well</div>`}
+  if(!o.pos&&!negHead&&hasPos){negHead=1;lastG="";rows+=`<div class="techGrp">To work on or note</div>`}
+  if(!o.pos&&o.g!==lastG){if(o.g)rows+=`<div class="techGrp techSub">${esc(o.g)}</div>`;lastG=o.g}
   let cur=!!c.obs[o.k],prev=techPrev(d,cn,o.k);
   rows+=man?`<div class="techRow${isHid?" techHid":""}"><div class="techLbl">${esc(o.l)}</div><button type="button" class="btn secondary sm" onclick="${isHid?`techHide('${d}',${ci},${oi},false)`:(o.custom?`techDelCustom('${d}',${ci},${oi})`:`techHide('${d}',${ci},${oi},true)`)}">${isHid?"Restore":(o.custom?"Delete":"Hide")}</button></div>`
-   :`<label class="techRow techChk"><input type="checkbox" ${cur?"checked":""} onchange="techChk('${d}',${ci},${oi},this.checked)"><span class="techLbl">${esc(o.l)}${prev?`<small class="muted"> · noted last time</small>`:""}</span></label>`;
+   :`<label class="techRow techChk${o.pos?" techPos":""}"><input type="checkbox" ${cur?"checked":""} onchange="techChk('${d}',${ci},${oi},this.checked)"><span class="techLbl">${esc(o.l)}${prev?`<small class="muted"> · noted last time</small>`:""}</span></label>`;
  });
  let frames=(c.frames||[]);
  let gradeHtml=`<div class="muted" style="font-size:var(--fs-1);margin:2px 0 6px">Overall ${esc(cn.split(" — ")[0].toLowerCase())}</div><div class="techGrade">${["G","M","A"].map(v=>`<button type="button" id="tg_${d}_${ci}_${v}" class="tg${v}${c.grade===v?" on":""}" aria-pressed="${c.grade===v}" onclick="techGradeSet('${d}',${ci},'${v}')">${TS[v].l}</button>`).join("")}</div><div class="muted" style="font-size:var(--fs-1);margin:12px 0 2px">Tick what you observed — these justify the grade</div>`;
  let hasExtra=!!(c.comment||c.adjust||c.link||(c.imgs||[]).length||frames.length);
  let body=`${gradeHtml}${rows}
   <div class="formgrid" style="margin-top:8px"><input type="text" id="tadd_${key}" placeholder="Add another observation…" onkeydown="if(event.key==='Enter'){event.preventDefault();techAddCustom('${d}',${ci})}"><button type="button" class="btn secondary" onclick="techAddCustom('${d}',${ci})">+ Add</button></div>
+  <div class="formgrid" style="margin-top:6px"><input type="text" id="taddp_${key}" placeholder="Add something they do well…" onkeydown="if(event.key==='Enter'){event.preventDefault();techAddCustom('${d}',${ci},true)}"><button type="button" class="btn secondary" onclick="techAddCustom('${d}',${ci},true)">+ Add</button></div>
   <details class="techExtra"${(hasExtra||techExtraOpen[key])?" open":""} ontoggle="techExtraOpen['${key}']=this.open"><summary>${hasExtra?"Note, adjustment & media":"+ Note, adjustment or media"}${hasExtra?`<span class="techDot"></span>`:""}</summary>
   <label>Comment<textarea oninput="techComp('${d}','${esc(cn)}').comment=this.value">${esc(c.comment||"")}</textarea></label>
   <label>Suggested adjustments<textarea oninput="techComp('${d}','${esc(cn)}').adjust=this.value">${esc(c.adjust||"")}</textarea></label>
@@ -5484,15 +5499,15 @@ function techHide(d,ci,oi,on){
  let o=techObsFull(d,ci)[oi],cn=TECH[d][ci].n;db.techHidden=db.techHidden||{};db.techHidden[d]=db.techHidden[d]||{};let a=db.techHidden[d][cn]=db.techHidden[d][cn]||[];
  db.techHidden[d][cn]=on?a.concat(a.includes(o.k)?[]:[o.k]):a.filter(x=>x!==o.k);save();renderAssessmentTech();
 }
-function techAddCustom(d,ci){
- let cn=TECH[d][ci].n,inp=document.getElementById(`tadd_${d}_${ci}`),name=((inp&&inp.value)||"").trim();if(!name)return;
+function techAddCustom(d,ci,pos){
+ let cn=TECH[d][ci].n,inp=document.getElementById(`${pos?"taddp":"tadd"}_${d}_${ci}`),name=((inp&&inp.value)||"").trim();if(!name)return;
  if(techObsFull(d,ci).some(o=>o.l.toLowerCase()===name.toLowerCase())){alert(`"${name}" is already in ${cn}.`);return}
- db.techCustom=db.techCustom||{};db.techCustom[d]=db.techCustom[d]||{};(db.techCustom[d][cn]=db.techCustom[d][cn]||[]).push(name);
+ let store=pos?"techCustomPos":"techCustom";db[store]=db[store]||{};db[store][d]=db[store][d]||{};(db[store][d][cn]=db[store][d][cn]||[]).push(name);
  techComp(d,cn).obs[name]="";delete techComp(d,cn).obs[name];techOpen[`${d}_${ci}`]=true;save();renderAssessmentTech();
 }
 function techDelCustom(d,ci,oi){
  let o=techObsFull(d,ci)[oi],cn=TECH[d][ci].n;if(!confirm(`Delete "${o.l}" from ${cn}? Past assessments that used it keep their entry.`))return;
- db.techCustom[d][cn]=(db.techCustom[d][cn]||[]).filter(x=>x!==o.k);save();renderAssessmentTech();
+ let store=o.pos?"techCustomPos":"techCustom";db[store][d][cn]=(db[store][d][cn]||[]).filter(x=>x!==o.k);save();renderAssessmentTech();
 }
 function techImgAdd(d,cn,inp){
  let f=inp.files&&inp.files[0];if(!f)return;let c=techComp(d,cn);if((c.imgs||[]).length>=4){alert("Up to 4 photos per component.");inp.value="";return}
@@ -5534,9 +5549,9 @@ function techCollect(sel){
 // Legacy entries (first Technique version) stored a G/M/A per observation; derive a component grade from the worst one.
 function techGradeOf(c){if(c.grade&&TS[c.grade])return c.grade;let r=0;Object.values(c.obs||{}).forEach(v=>{if(TRANK[v]>r)r=TRANK[v]});return r?["","G","M","A"][r]:""}
 // Latest entry per component (and the one before it) across a player's assessments.
-function techHistory(p){
+function techHistory(p,as){
  let res={};
- playerAssessments(p).forEach(a=>{
+ (as||playerAssessments(p)).forEach(a=>{
   if(!a.technique)return;
   Object.keys(a.technique).forEach(d=>Object.keys(a.technique[d]||{}).forEach(cn=>{
    let c=a.technique[d][cn];if(!c)return;
@@ -5549,7 +5564,7 @@ const TRANK={G:1,M:2,A:3};
 function techChip(label,st,note){let t=TS[st];return `<span class="techChip" style="border-color:${t.c};color:${t.c}">${esc(label)}${note?` <small>${esc(note)}</small>`:""}</span>`}
 function techViewHtml(p,forPrint){
  let h=techHistory(p),ds=TECH_DISC.filter(d=>h[d]);if(!ds.length)return"";
- return `<h2 class="section">Technique</h2>`+ds.map(d=>{
+ return `<h2 class="section" id="techSec">Technique</h2>`+ds.map(d=>{
   let order=TECH[d].map(c=>c.n).concat(d==="Batting"?["RBW"]:[]);
   let cards=order.filter(cn=>h[d][cn]).map(cn=>{
    let list=h[d][cn],cur=list[list.length-1],prev=list.length>1?list[list.length-2]:null,c=cur.c;
@@ -5559,20 +5574,56 @@ function techViewHtml(p,forPrint){
    let keys=Object.keys(c.obs||{}).filter(k=>c.obs[k]),pk=prev?Object.keys(prev.c.obs||{}).filter(k=>prev.c.obs[k]):[];
    let cleared=pk.filter(k=>!keys.includes(k));
    let colr=g?TS[g].c:"var(--muted)";
-   let chips=keys.map(k=>`<span class="techChip" style="border-color:${colr};color:${colr}">${esc(k)}</span>`).join("");
+   let chips=keys.map(k=>techIsPos(d,cn,k)?`<span class="techChip pos">${esc(k)}</span>`:`<span class="techChip" style="border-color:${colr};color:${colr}">${esc(k)}</span>`).join("");
    return `<div class="item" style="display:block"><b>${esc(cn)}</b> ${g?`<span class="techChip" style="background:${TS[g].c};border-color:${TS[g].c};color:${g==="M"?"#1a1200":"#fff"}">${TS[g].l}</span>`:""}${(c.frames&&c.frames.length)?` <span class="techChip" ${forPrint?"":`data-m="${esc(c.frames[0])}" onclick="vmStudio(this)" style="cursor:pointer"`}>${icon("video",13)} ${c.frames.length}</span>`:""}${note?`<span class="muted" style="font-size:var(--fs-1)"> ${note} · was ${TS[pg].l}</span>`:""} <span class="muted" style="font-size:var(--fs-1)">${esc(fmtDate(cur.date))}</span><div style="margin-top:4px">${chips}</div>${cleared.length?`<div class="muted" style="font-size:var(--fs-1);margin-top:2px">No longer noted: ${esc(cleared.slice(0,4).join(", "))}${cleared.length>4?"…":""}</div>`:""}${c.comment?`<div style="margin-top:4px">${esc(c.comment)}</div>`:""}${c.adjust?`<div style="margin-top:4px"><b>Adjustments:</b> ${esc(c.adjust)}</div>`:""}${c.link&&!forPrint?`<div style="margin-top:4px"><a href="${esc(c.link)}" target="_blank" rel="noopener" class="tag">${icon("video",14)} Video</a></div>`:""}${(c.imgs||[]).length?`<div class="techMedia">${c.imgs.map(u=>`<img src="${u}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px">`).join("")}</div>`:""}${(!forPrint&&(c.frames||[]).length)?`<div class="vmThumbs" data-ids="${esc(c.frames.join(","))}"></div>`:""}</div>`;
   }).join("");
   return `<div class="card"><b>${esc(d)}</b>${cards}</div>`;
  }).join("");
 }
+
+function techShort(iso){return iso?iso.slice(8,10)+"/"+iso.slice(5,7):""}
+function techShortName(cn){return({"Initial movement":"Init. move","Ball reading (line and length)":"Reading","Footwork: front foot":"Front foot","Footwork: back foot":"Back foot","Weight transfer":"Transfer","Loading (jump & gather)":"Loading","Hip / shoulder alignment":"Hip/shoulder","Back-foot landing":"Back foot","Front-foot landing":"Front foot","Follow-through":"Follow-thru","Position — spinners":"Spin position","Position — pacers":"Pace position","Footwork — spinners":"Spin feet","Footwork — pacers":"Pace feet","Ground fielding":"Ground","Glovework":"Gloves"})[cn]||cn.split(" — ")[0]}
+// One radar per discipline from the latest technique grade of each component (Good outer ring, Monitor middle, Attention inner).
+function techRadarModel(p,as){
+ let h=techHistory(p,as),V={G:10,M:6,A:3},out=[];
+ TECH_DISC.forEach(d=>{if(!h[d])return;
+  let rows=[];
+  TECH[d].forEach(c=>{let l=h[d][c.n];if(!l)return;l=l.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+   let g=techGradeOf(l[l.length-1].c);if(!g)return;
+   let pg=l.length>1?techGradeOf(l[l.length-2].c):"",n=0;
+   for(let i=l.length-1;i>=0;i--){let gi=techGradeOf(l[i].c);if(gi&&gi!=="G")n++;else break}
+   let gs=0;for(let i=l.length-1;i>=0;i--){if(techGradeOf(l[i].c)==="G")gs++;else break}
+   let lo=l[l.length-1].c.obs||{},pos=Object.keys(lo).filter(k=>lo[k]&&techIsPos(d,c.n,k));
+   rows.push({cn:c.n,n:techShortName(c.n),g,pg,v:V[g],pv:pg?V[pg]:0,streak:g==="G"?0:n,gs:g==="G"?gs:0,pos,date:l[l.length-1].date});
+  });
+  if(rows.length<3)return;
+  out.push({d,rows,date:rows.map(r=>r.date).sort().pop(),hasPrev:rows.some(r=>r.pg)});
+ });
+ return out}
+function techRadarInner(m,mode,size){
+ let rows=m.rows,fmt=v=>({10:"Good",6:"Monitor",3:"Attn"})[v]||"";
+ let chart=vzRadar(rows.map(r=>r.n),rows.map(r=>r.v),m.hasPrev?rows.map(r=>r.pv):null,size,fmt);
+ let legend=`<div class="vzLeg"><span><i style="border-color:var(--g)"></i>${esc(fmtDate(m.date))}</span>${m.hasPrev?`<span><i class="d" style="border-color:#8a95ab"></i>Previous assessment</span>`:""}</div>`;
+ let flagged=rows.filter(r=>r.g!=="G").sort((a,b)=>(TRANK[b.g]-TRANK[a.g])||(b.streak-a.streak));
+ let same=flagged.length&&flagged.every(r=>r.streak===flagged[0].streak),n0=flagged.length?flagged[0].streak:0;
+ let line=flagged.length?`Working on: ${flagged.map(r=>`<b>${esc(r.n)}</b>${same?"":` (${r.streak})`}`).join(", ")}${same?(n0>1?` · flagged for ${n0} assessments`:` · at the latest assessment`):` · (n) = assessments flagged`}`:`Nothing flagged. Every graded component is Good.`;
+ let tap=mode==="screen"&&flagged.length?` onclick="var e=document.getElementById('techSec');e&&e.scrollIntoView({behavior:'smooth',block:'start'})" style="cursor:pointer"`:"";
+ let imp=rows.filter(r=>r.pg&&TRANK[r.pg]>TRANK[r.g]);
+ let str=rows.filter(r=>r.gs>=2).sort((a,b)=>b.gs-a.gs),sameS=str.length&&str.every(r=>r.gs===str[0].gs);
+ let strLine=str.length?`<div style="font-size:13px;margin-top:6px"><b style="color:#2fa66a">Strengths:</b> ${str.map(r=>`<b>${esc(r.n)}</b>${sameS?"":` (${r.gs})`}`).join(", ")}${sameS?` · Good at the last ${str[0].gs} assessments`:` · (n) = assessments Good in a row`}</div>`:"";
+ let doing=rows.filter(r=>r.pos.length).slice(0,3).map(r=>`${esc(r.n)}: ${esc(r.pos[0].charAt(0).toLowerCase()+r.pos[0].slice(1))}`);
+ let doLine=doing.length?`<div class="muted" style="font-size:12px;margin-top:2px">Noted doing well: ${doing.join(" · ")}</div>`:"";
+ return `<div class="vzT">${esc(m.d)} technique · Good / Monitor / Attention</div><div class="rdrSvg">${chart}</div>${legend}<div class="muted" style="font-size:12px">Outer ring Good · middle Monitor · inner Attention</div>${strLine}${doLine}<div style="font-size:13px;margin-top:6px"${tap}>${line}${tap?` <span class="muted">› details</span>`:""}</div>${imp.length?`<div class="muted" style="font-size:12px;margin-top:2px">Improved since last time: ${imp.map(r=>esc(r.n)).join(", ")}</div>`:""}`}
+function radarView(pid,v){let p=db.players.find(x=>x.id===pid);if(!p)return;window._rdrView=window._rdrView||{};window._rdrView[pid]=v;let el=document.getElementById("rdr-"+pid);if(el)el.outerHTML=playerRadarHtml(p,playerAssessments(p),"screen")}
+function radarTechPick(pid,d){let p=db.players.find(x=>x.id===pid);if(!p)return;window._rdrTd=window._rdrTd||{};window._rdrTd[pid]=d;let el=document.getElementById("rdr-"+pid);if(el)el.outerHTML=playerRadarHtml(p,playerAssessments(p),"screen")}
 // Plain-language version for the parent summary: what is going well and what is being worked on.
 function techParentHtml(p){
  let h=techHistory(p),lines=[];
  TECH_DISC.forEach(d=>{if(!h[d])return;Object.keys(h[d]).forEach(cn=>{
   if(cn==="RBW")return;let list=h[d][cn],c=list[list.length-1].c,g=techGradeOf(c),keys=Object.keys(c.obs||{}).filter(k=>c.obs[k]);
   if(!g&&!c.adjust)return;
-  let nm=cn.split(" — ")[0];
-  let txt=g==="G"?`${esc(nm)} — going well.`:`${esc(nm)} — ${g==="A"?"main focus":"keep an eye on"}${keys.length?`: ${esc(keys.slice(0,3).join(", "))}`:""}.`;
+  let nm=cn.split(" — ")[0],pk=keys.filter(k=>techIsPos(d,cn,k)),nk=keys.filter(k=>!techIsPos(d,cn,k));
+  let txt=g==="G"?`${esc(nm)} — going well${pk.length?`: ${esc(pk.slice(0,2).join(", "))}`:""}.`:`${esc(nm)} — ${g==="A"?"main focus":"keep an eye on"}${nk.length?`: ${esc(nk.slice(0,3).join(", "))}`:""}.${pk.length?` Doing well: ${esc(pk.slice(0,2).join(", "))}.`:""}`;
   lines.push(`<p>${txt}${c.adjust?` Next: ${esc(c.adjust)}`:""}</p>`);
  })});
  return lines.length?`<h2>Technique</h2><div class="card">${lines.join("")}</div>`:"";
@@ -5596,7 +5647,7 @@ function techFocusHtml(roster){
  let by={};
  roster.forEach(p=>{let h=techHistory(p);TECH_DISC.forEach(d=>{if(!h[d])return;Object.keys(h[d]).forEach(cn=>{
   if(cn==="RBW")return;let list=h[d][cn],c=list[list.length-1].c,g=techGradeOf(c);if(g!=="A"&&g!=="M")return;
-  let k=d+" · "+cn;(by[k]=by[k]||[]).push({p,g,obs:Object.keys(c.obs||{}).filter(x=>c.obs[x])});
+  let k=d+" · "+cn;(by[k]=by[k]||[]).push({p,g,obs:Object.keys(c.obs||{}).filter(x=>c.obs[x]&&!techIsPos(d,cn,x))});
  })})});
  let keys=Object.keys(by).sort((a,b)=>by[b].filter(x=>x.g==="A").length-by[a].filter(x=>x.g==="A").length||by[b].length-by[a].length);
  if(!keys.length)return"";
@@ -8723,6 +8774,24 @@ function demoSeed(){
     a.disciplineNotes[d]=(comments[d]||[""])[k]||"";
    });
    a.comments="Sample assessment "+(k+1)+" of 3.";
+   a.technique={};
+   a.disciplines.filter(d=>d==="Batting"||d==="Bowling").forEach(d=>{
+    a.technique[d]={};
+    TECH[d].forEach((comp,ci)=>{
+     if(comp.n==="Loading (jump & gather)")return;
+     let base=(pi*3+ci*5+d.length)%3,bump=k===0?0:k===1?((pi+ci)%2):1+((pi*ci)%2),lvl=Math.min(2,base+bump),g=["A","M","G"][lvl],obs={};
+     let flat=comp.o.filter(x=>typeof x==="string");
+     let posB={"Run-up":"Straight","Back-foot landing":"Side on","Hip / shoulder alignment":"Aligned","Front-foot landing":"In line with back-foot landing","Alignment":"Aligned","Release":"Vertical","Follow-through":"Efficient transfer of weight"};
+     let issB={"Run-up":"Curved","Back-foot landing":"Front on","Hip / shoulder alignment":"Mixed","Front-foot landing":"Opening out","Alignment":"Across","Release":"Round arm","Follow-through":"Inefficient transfer of weight"};
+     let posT={"Stance":"Weight on balls of the feet","Ball reading (line and length)":"Identifies length early","Footwork: front foot":"Gets to the pitch of the ball","Footwork: back foot":"Goes back and across to the line","Weight transfer":"Transfers weight through the ball onto the front foot"};
+     if(d==="Bowling"){let key=g==="G"?posB[comp.n]:issB[comp.n];if(key&&flat.includes(key))obs[key]=true}
+     else if(g==="G"){let key=posT[comp.n];if(key)obs[key]=true}
+     else{let n=g==="A"?2:1,bad=flat.filter(x=>!techIsPos("Batting",comp.n,x)&&!/^Front foot weighted|^Back foot weighted/.test(x));for(let t=0;t<n&&bad.length;t++)obs[bad[(pi+ci+t*2)%bad.length]]=true}
+     {let ps=comp.p||[];if(g==="G"&&ps.length)obs[ps[(pi+ci)%ps.length]]=true;if(g==="G"&&ps.length>1)obs[ps[(pi+ci+1)%ps.length]]=true;if(g==="M"&&ps.length&&(pi+ci)%2===0)obs[ps[(pi+ci)%ps.length]]=true}
+     let adj={"Grip":"One-hand tee work, 3 sessions a week.","Stance":"Stance check at the start of every net.","Backlift":"Shadow backlift in front of a mirror.","Initial movement":"Trigger-timing drill with feeds.","Ball reading (line and length)":"Length-call drill: call full or short before the bounce.","Footwork: front foot":"Step-and-hold drill to the pitch of the ball.","Footwork: back foot":"Back-and-across shadow drill.","Weight transfer":"Balance-finish drills off a short run."}[comp.n]||"Video check in the next session.";
+     a.technique[d][comp.n]={grade:g,obs:obs,comment:"",adjust:(g!=="G"&&k===2)?adj:"",link:"",imgs:[],frames:[]};
+    });
+   });
    if(k===1)a.campId="__democamp__";
    db.assessments.push(mk("assess",a));
   });
@@ -14064,13 +14133,13 @@ function playerCampLine(p){
 /* ===== v130: chart kit + profile visuals ===== */
 function vzNote(t){return `<div class="vzNote">${esc(t)}</div>`}
 function vzCol(v){return `hsl(${Math.round(Math.max(0,Math.min(1,(v-1)/9))*125)},62%,34%)`}
-function vzRadar(axes,A,B,size){
+function vzRadar(axes,A,B,size,fmt){
  size=size||260;let n=axes.length,c=size/2,R=size/2-46,pt=(i,v)=>{let a=-Math.PI/2+i*2*Math.PI/n,r=R*Math.max(0,Math.min(10,v))/10;return [c+r*Math.cos(a),c+r*Math.sin(a)]};
  let g=[2.5,5,7.5,10].map(l=>`<polygon points="${axes.map((_,i)=>pt(i,l).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-opacity=".18"/>`).join("");
  let sp=axes.map((_,i)=>{let q=pt(i,10);return `<line x1="${c}" y1="${c}" x2="${q[0]}" y2="${q[1]}" stroke="currentColor" stroke-opacity=".18"/>`}).join("");
  let poly=(arr,col,dash)=>arr?`<polygon points="${arr.map((v,i)=>pt(i,v||0).join(",")).join(" ")}" fill="${col}" fill-opacity="${dash?0:.22}" stroke="${col}" stroke-width="2.2" ${dash?'stroke-dasharray="5 4"':""}/>`:"";
  let dots=A.map((v,i)=>{let q=pt(i,v||0);return `<circle cx="${q[0]}" cy="${q[1]}" r="3.2" fill="var(--g)"/>`}).join("");
- let lab=axes.map((t,i)=>{let a=-Math.PI/2+i*2*Math.PI/n,x=c+(R+14)*Math.cos(a),y=c+(R+14)*Math.sin(a),an=Math.abs(Math.cos(a))<.2?"middle":Math.cos(a)>0?"start":"end";let tx=String(t).length>11?String(t).slice(0,10)+"…":t;return `<text x="${x}" y="${y+4}" text-anchor="${an}" font-size="11" fill="currentColor" fill-opacity=".85">${esc(tx)} ${A[i]?Number(A[i]).toFixed(1):""}</text>`}).join("");
+ let lab=axes.map((t,i)=>{let a=-Math.PI/2+i*2*Math.PI/n,x=c+(R+14)*Math.cos(a),y=c+(R+14)*Math.sin(a),an=Math.abs(Math.cos(a))<.2?"middle":Math.cos(a)>0?"start":"end";let tx=String(t).length>11?String(t).slice(0,10)+"…":t;return `<text x="${x}" y="${y+4}" text-anchor="${an}" font-size="11" fill="currentColor" fill-opacity=".85">${esc(tx)} ${fmt?fmt(A[i]):(A[i]?Number(A[i]).toFixed(1):"")}</text>`}).join("");
  return `<svg viewBox="-60 0 ${size+120} ${size}" width="${size+120}" role="img" aria-label="Skills radar" style="color:var(--ink);margin:0 auto">${g}${sp}${poly(B,"#8a95ab",true)}${poly(A,"var(--g)",false)}${dots}${lab}</svg>`}
 function vzLine(pts,w,h){
  w=w||320;h=h||120;let L=30,Rr=12,T=10,Bm=22,n=pts.length,x=i=>L+(w-L-Rr)*(n===1?.5:i/(n-1)),y=v=>T+(h-T-Bm)*(1-(Math.max(1,Math.min(10,v))-1)/9);
@@ -14176,26 +14245,34 @@ function radarTog(btn){
  let on=!btn.classList.contains("on");btn.classList.toggle("on",on);btn.setAttribute("aria-pressed",on?"true":"false");
  let w=btn.closest(".rdrWrap"),c=w&&[...w.querySelectorAll(".rdrC")].find(x=>x.dataset.k===btn.dataset.k);if(c)c.classList.toggle("off",!on)}
 function playerRadarHtml(p,assessments,mode){
- let ds=radarModel(p,assessments),opts=radarOptions(ds);
- if(!ds.length)return "";
- if(!opts.length)return "";
+ let ds=radarModel(p,assessments),opts=radarOptions(ds),tm=mode==="parent"?[]:techRadarModel(p,assessments),hasGame=!!(ds.length&&opts.length);
+ if(!hasGame&&!tm.length)return "";
  let chip=(k,l,on,fn)=>`<button type="button" data-k="${esc(k)}" class="${on?"on":""}" aria-pressed="${on?"true":"false"}" onclick="${fn}">${esc(l)}</button>`;
  if(mode==="screen"){
+  window._rdrView=window._rdrView||{};window._rdrTd=window._rdrTd||{};
+  let view=window._rdrView[p.id];if(!tm.length)view="game";else if(!hasGame)view="tech";else if(view!=="tech")view="game";
+  let sw=tm.length&&hasGame?`<div class="chipRow noPrint" role="group" aria-label="Radar type">${chip("game","Game skills",view==="game",`radarView('${p.id}','game')`)}${chip("tech","Technique",view==="tech",`radarView('${p.id}','tech')`)}</div>`:"";
+  if(view==="tech"){
+   let td=window._rdrTd[p.id];if(!tm.some(x=>x.d===td))td=(tm.find(x=>x.d===primaryDisc(p))||tm[0]).d;
+   let tchips=tm.length>1?`<div class="chipRow noPrint" role="group" aria-label="Technique discipline">${tm.map(x=>chip(x.d,x.d,x.d===td,`radarTechPick('${p.id}','${x.d}')`)).join("")}</div>`:"";
+   return `<div class="vzCard" id="rdr-${esc(p.id)}">${sw}${tchips}<div class="rdrBody">${techRadarInner(tm.find(x=>x.d===td),mode,260)}</div></div>`}
   window._rdrSel=window._rdrSel||{};let sel=window._rdrSel[p.id];if(!opts.some(x=>x.k===sel))sel=radarDefault(p,ds,opts);
   let chips=opts.length>1?`<div class="chipRow noPrint" role="group" aria-label="Skills radar view">${opts.map(o=>chip(o.k,o.l,o.k===sel,`radarPick('${p.id}','${o.k}')`)).join("")}</div>`:"";
-  return `<div class="vzCard" id="rdr-${esc(p.id)}">${chips}<div class="rdrBody">${radarBodyHtml(ds,sel,mode)}</div></div>`}
+  return `<div class="vzCard" id="rdr-${esc(p.id)}">${sw}${chips}<div class="rdrBody">${radarBodyHtml(ds,sel,mode)}</div></div>`}
  /* printed / report views: every assessed discipline side by side, with tick buttons to leave one out of the printout */
+ let techCard=k=>{let m=tm.find(x=>x.d===k);return m?`<div class="vzCard">${techRadarInner(m,mode,230)}</div>`:""},usedT=new Set();
+ if(!hasGame)return `<div class="rdrWrap"><div class="rdrGrid">${tm.map(m=>techCard(m.d)).join("")}</div></div>`;
  let cards=opts.filter(o=>o.k!=="all"),hasDisc=cards.some(o=>o.k!=="overall");
  let on=o=>o.k==="overall"?!hasDisc:true;
  let ctl=cards.length>1?`<div class="chipRow noPrint" role="group" aria-label="Choose which skills radars to print"><span class="muted" style="align-self:center;font-size:12px;flex:0 0 auto">On the printout:</span>${cards.map(o=>chip(o.k,o.l,on(o),"radarTog(this)")).join("")}</div>`:"";
- let body=cards.map(o=>{let inner=o.k==="overall"?`<div class="vzT">Skills by discipline · /10</div>`+radarOverallInner(ds,230):`<div class="vzT">${esc(o.l)} skills · /10</div>`+radarDiscInner(ds.find(m=>m.d===o.k),mode,230);return `<div class="vzCard rdrC${on(o)?"":" off"}" data-k="${esc(o.k)}">${inner}</div>`}).join("");
+ let body=cards.map(o=>{let inner=o.k==="overall"?`<div class="vzT">Skills by discipline · /10</div>`+radarOverallInner(ds,230):`<div class="vzT">${esc(o.l)} skills · /10</div>`+radarDiscInner(ds.find(m=>m.d===o.k),mode,230);usedT.add(o.k);return `<div class="vzCard rdrC${on(o)?"":" off"}" data-k="${esc(o.k)}">${inner}</div>`+techCard(o.k)}).join("")+tm.filter(m=>!usedT.has(m.d)).map(m=>techCard(m.d)).join("");
  return `<div class="rdrWrap">${ctl}<div class="rdrGrid">${body}</div></div>`}
 function playerVisualsHtml(p,assessments,sessions,matches,mode){
  let out=[];
  /* radar */
  let asd=assessments.filter(a=>assessmentAvg(a)!=="—");
+ {let rdr=playerRadarHtml(p,assessments,mode);if(rdr)out.push(rdr)}
  if(asd.length){
-  let rdr=playerRadarHtml(p,assessments,mode);if(rdr)out.push(rdr);
   /* trend */
   let pts=asd.map(a=>({d:a.date,v:Number(assessmentAvg(a))})).filter(x=>Number.isFinite(x.v));
   if(pts.length>=3)out.push(`<div class="vzCard"><div class="vzT">Overall assessment trend · /10</div>${vzLine(pts)}</div>`);
